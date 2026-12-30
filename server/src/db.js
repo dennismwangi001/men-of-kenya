@@ -1,0 +1,211 @@
+'use strict';
+
+require('./env'); // load server/.env before reading MOK_DB
+
+const path = require('node:path');
+const fs = require('node:fs');
+const { DatabaseSync } = require('node:sqlite');
+
+const DATA_DIR = path.join(__dirname, '..', 'data');
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+const DB_PATH = process.env.MOK_DB || path.join(DATA_DIR, 'mok.db');
+const db = new DatabaseSync(DB_PATH);
+
+// Use a single-file rollback journal (not WAL) so all committed data lives in
+// mok.db itself — simpler to copy, back up and move around.
+db.exec('PRAGMA journal_mode = DELETE;');
+db.exec('PRAGMA foreign_keys = ON;');
+
+function migrate() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      full_name     TEXT    NOT NULL,
+      email         TEXT    NOT NULL UNIQUE,
+      password_hash TEXT    NOT NULL,
+      email_verified INTEGER NOT NULL DEFAULT 0,        -- 1 = email confirmed with a one-time code
+      county        TEXT    NOT NULL DEFAULT '',
+      age_group     TEXT    NOT NULL DEFAULT 'adult',   -- young (18-25) | adult (26+)
+      interests     TEXT    NOT NULL DEFAULT '[]',      -- JSON array of tags
+      bio           TEXT    NOT NULL DEFAULT '',
+      avatar_color  TEXT    NOT NULL DEFAULT '#0b6b3a',
+      avatar_url    TEXT    NOT NULL DEFAULT '',        -- optional profile photo (data URL)
+      is_founding   INTEGER NOT NULL DEFAULT 0,         -- 1 = joined in the first cohort
+      role          TEXT    NOT NULL DEFAULT 'member',  -- member | moderator | admin
+      status        TEXT    NOT NULL DEFAULT 'active',  -- active | suspended | banned
+      is_demo       INTEGER NOT NULL DEFAULT 0,         -- 1 = sample profile created by the seeder
+      created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS groups (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      name        TEXT    NOT NULL,
+      description TEXT    NOT NULL DEFAULT '',
+      county      TEXT    NOT NULL DEFAULT 'National',
+      interest    TEXT    NOT NULL DEFAULT 'General',
+      audience    TEXT    NOT NULL DEFAULT 'all',       -- all | young | adult
+      min_age     INTEGER NOT NULL DEFAULT 0,
+      created_by  INTEGER REFERENCES users(id),
+      created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS group_members (
+      group_id   INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+      user_id    INTEGER NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
+      created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (group_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS posts (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      group_id     INTEGER REFERENCES groups(id) ON DELETE SET NULL,
+      content      TEXT    NOT NULL DEFAULT '',
+      category     TEXT    NOT NULL DEFAULT 'General',
+      is_anonymous INTEGER NOT NULL DEFAULT 0,
+      audio_url    TEXT    NOT NULL DEFAULT '',         -- optional voice note (data URL)
+      duration_sec INTEGER NOT NULL DEFAULT 0,          -- length of the voice note
+      status       TEXT    NOT NULL DEFAULT 'visible',  -- visible | hidden | removed
+      created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS comments (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id      INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      content      TEXT    NOT NULL,
+      is_anonymous INTEGER NOT NULL DEFAULT 0,
+      status       TEXT    NOT NULL DEFAULT 'visible',
+      created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS post_likes (
+      post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (post_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS events (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      title        TEXT    NOT NULL,
+      description  TEXT    NOT NULL DEFAULT '',
+      county       TEXT    NOT NULL DEFAULT '',
+      location     TEXT    NOT NULL DEFAULT '',
+      starts_at    TEXT    NOT NULL,
+      max_attendees INTEGER NOT NULL DEFAULT 0,
+      cost         TEXT    NOT NULL DEFAULT 'Free',
+      created_by   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status       TEXT    NOT NULL DEFAULT 'published', -- published | cancelled
+      created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS event_attendees (
+      event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+      user_id    INTEGER NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
+      created_at TEXT    NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (event_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS reports (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      reporter_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      target_type  TEXT    NOT NULL,   -- post | comment | user | event
+      target_id    INTEGER NOT NULL,
+      reason       TEXT    NOT NULL,
+      details      TEXT    NOT NULL DEFAULT '',
+      status       TEXT    NOT NULL DEFAULT 'open',  -- open | reviewing | resolved | dismissed
+      resolution   TEXT    NOT NULL DEFAULT '',
+      handled_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS resources (
+      id       INTEGER PRIMARY KEY AUTOINCREMENT,
+      title    TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'Wellness',
+      body     TEXT NOT NULL DEFAULT '',
+      contact  TEXT NOT NULL DEFAULT '',
+      is_crisis INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS opportunities (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type        TEXT    NOT NULL DEFAULT 'job',   -- job | gig | tender | partnership | mentorship_offer | mentorship_request
+      title       TEXT    NOT NULL,
+      description TEXT    NOT NULL DEFAULT '',
+      county      TEXT    NOT NULL DEFAULT 'National',
+      contact     TEXT    NOT NULL DEFAULT '',      -- optional contact info the poster chooses to share
+      is_open     INTEGER NOT NULL DEFAULT 1,
+      created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS opportunity_interests (
+      opportunity_id INTEGER NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
+      user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at     TEXT    NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (opportunity_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS email_verifications (
+      email      TEXT    PRIMARY KEY,          -- lowercased email address
+      code       TEXT    NOT NULL,
+      attempts   INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT    NOT NULL,
+      created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type       TEXT    NOT NULL,                  -- reply | reaction | circle | event | opportunity
+      actor_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      target_type TEXT   NOT NULL DEFAULT '',       -- post | comment | group | event | opportunity
+      target_id  INTEGER NOT NULL DEFAULT 0,
+      text       TEXT    NOT NULL DEFAULT '',
+      read_at    TEXT,                              -- NULL = unread
+      created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_posts_created   ON posts(created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_posts_group     ON posts(group_id);
+    CREATE INDEX IF NOT EXISTS idx_comments_post   ON comments(post_id);
+    CREATE INDEX IF NOT EXISTS idx_reports_status  ON reports(status);
+    CREATE INDEX IF NOT EXISTS idx_notif_user      ON notifications(user_id, read_at);
+  `);
+
+  // Additive migrations for databases created before a column existed.
+  const likeCols = db.prepare('PRAGMA table_info(post_likes)').all();
+  if (!likeCols.some((c) => c.name === 'reaction')) {
+    // strength | with_you | respect — existing likes default to "respect".
+    db.exec("ALTER TABLE post_likes ADD COLUMN reaction TEXT NOT NULL DEFAULT 'respect';");
+  }
+
+  const userCols = db.prepare('PRAGMA table_info(users)').all();
+  if (!userCols.some((c) => c.name === 'is_demo')) {
+    db.exec('ALTER TABLE users ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userCols.some((c) => c.name === 'email_verified')) {
+    db.exec('ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userCols.some((c) => c.name === 'avatar_url')) {
+    db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT '';");
+  }
+  if (!userCols.some((c) => c.name === 'is_founding')) {
+    db.exec('ALTER TABLE users ADD COLUMN is_founding INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  const postCols = db.prepare('PRAGMA table_info(posts)').all();
+  if (!postCols.some((c) => c.name === 'audio_url')) {
+    db.exec("ALTER TABLE posts ADD COLUMN audio_url TEXT NOT NULL DEFAULT '';");
+  }
+  if (!postCols.some((c) => c.name === 'duration_sec')) {
+    db.exec('ALTER TABLE posts ADD COLUMN duration_sec INTEGER NOT NULL DEFAULT 0;');
+  }
+}
+
+migrate();
+
+module.exports = { db, DB_PATH };

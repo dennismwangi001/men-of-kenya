@@ -1,0 +1,171 @@
+import { NavLink, Outlet, useNavigate, useLocation, Link } from 'react-router-dom'
+import { useState, useEffect } from 'react'
+import { useAuth } from '../auth'
+import { api } from '../api'
+import { Avatar } from '../ui'
+import {
+  IconHome, IconUsers, IconCircles, IconCalendar, IconShield, IconUser,
+  IconSearch, IconLogout, IconMenu, IconClose, IconBriefcase, IconBell
+} from '../Icons'
+
+const NAV = [
+  { to: '/feed', label: 'Home', Icon: IconHome },
+  { to: '/brothers', label: 'Brothers', Icon: IconUsers },
+  { to: '/circles', label: 'Circles', Icon: IconCircles },
+  { to: '/opportunities', label: 'Opportunities', short: 'Opps', Icon: IconBriefcase },
+  { to: '/events', label: 'Meetups', Icon: IconCalendar },
+  { to: '/support', label: 'Support', Icon: IconShield },
+  { to: '/profile', label: 'Profile', Icon: IconUser }
+]
+
+function Logo() {
+  return (
+    <Link to="/feed" className="brand" aria-label="Men of Kenya home">
+      <span className="brand-mark">M</span>
+      <span className="brand-text">
+        <strong>Men of Kenya</strong>
+        <small>MoK</small>
+      </span>
+    </Link>
+  )
+}
+
+export default function Layout() {
+  const { user, logout, isStaff } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [q, setQ] = useState('')
+  const [unread, setUnread] = useState(0)
+  const [notifOpen, setNotifOpen] = useState(false)
+
+  useEffect(() => {
+    if (!user) return
+    const tick = async () => {
+      try { const { unread } = await api.unreadCount(); setUnread(unread) } catch {}
+    }
+    tick()
+    const iv = setInterval(tick, 15000)
+    return () => clearInterval(iv)
+  }, [user])
+
+  const doSearch = (e) => {
+    e.preventDefault()
+    if (q.trim()) navigate(`/feed?q=${encodeURIComponent(q.trim())}`)
+  }
+
+  const handleLogout = () => { logout(); navigate('/') }
+
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <button className="icon-btn only-mobile" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+            <IconMenu />
+          </button>
+          <Logo />
+          <form className="search" onSubmit={doSearch} role="search">
+            <IconSearch width={18} height={18} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts, circles, brothers…" aria-label="Search" />
+          </form>
+          <div className="topbar-actions">
+            <button className="icon-btn" onClick={() => setNotifOpen(!notifOpen)} title="Notifications" aria-label="Notifications">
+              <IconBell width={19} height={19} />
+              {unread > 0 && <span className="notif-badge">{unread > 99 ? '99+' : unread}</span>}
+            </button>
+            <Link to="/profile" className="topbar-user">
+              <Avatar name={user?.fullName} color={user?.avatarColor} size={34} photo={user?.avatarUrl} />
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {notifOpen && (
+        <div className="notif-dropdown" onClick={() => setNotifOpen(false)}>
+          <div className="notif-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="notif-head">
+              <h4>Notifications</h4>
+              <button className="link-btn small" onClick={async () => { await api.markNotificationsRead(); setUnread(0); }}>Mark all read</button>
+            </div>
+            <div className="notif-list">
+              <p className="muted">Loading…</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="shell-body">
+        <aside className="sidebar">
+          <nav className="side-nav">
+            {NAV.map(({ to, label, Icon }) => (
+              <NavLink key={to} to={to} className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
+                <Icon width={20} height={20} /><span>{label}</span>
+              </NavLink>
+            ))}
+            {isStaff && (
+              <NavLink to="/admin" className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}>
+                <IconShield width={20} height={20} /><span>Moderation</span>
+              </NavLink>
+            )}
+          </nav>
+
+          <div className="side-user">
+            <Avatar name={user?.fullName} color={user?.avatarColor} size={40} photo={user?.avatarUrl} />
+            <div className="side-user-info">
+              <strong>{user?.fullName}</strong>
+              <small>{user?.county || 'Kenya'}</small>
+            </div>
+            <button className="icon-btn" onClick={handleLogout} title="Sign out" aria-label="Sign out">
+              <IconLogout width={18} height={18} />
+            </button>
+          </div>
+        </aside>
+
+        <main className="content">
+          <div className="route-fade" key={location.pathname}>
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      <nav className="bottom-nav">
+        {NAV.map(({ to, label, short, Icon }) => (
+          <NavLink key={to} to={to} className={({ isActive }) => `bottom-link ${isActive ? 'active' : ''}`}>
+            <Icon width={22} height={22} /><span>{short || label}</span>
+          </NavLink>
+        ))}
+        {isStaff && (
+          <NavLink to="/admin" className={({ isActive }) => `bottom-link ${isActive ? 'active' : ''}`}>
+            <IconShield width={22} height={22} /><span>Mod</span>
+          </NavLink>
+        )}
+      </nav>
+
+      {menuOpen && (
+        <div className="drawer-backdrop" onClick={() => setMenuOpen(false)}>
+          <div className="drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-head">
+              <Logo />
+              <button className="icon-btn" onClick={() => setMenuOpen(false)} aria-label="Close menu">
+                <IconClose width={20} height={20} />
+              </button>
+            </div>
+            {NAV.map(({ to, label, Icon }) => (
+              <NavLink key={to} to={to} className="drawer-link" onClick={() => setMenuOpen(false)}>
+                <Icon width={20} height={20} /><span>{label}</span>
+              </NavLink>
+            ))}
+            {isStaff && (
+              <NavLink to="/admin" className="drawer-link" onClick={() => setMenuOpen(false)}>
+                <IconShield width={20} height={20} /><span>Moderation</span>
+              </NavLink>
+            )}
+            <button className="drawer-link" onClick={handleLogout}>
+              <IconLogout width={20} height={20} /><span>Sign out</span>
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
