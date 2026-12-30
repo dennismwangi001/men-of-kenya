@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { useToast, Chip } from '../ui'
 import { api } from '../api'
-import { COUNTIES, AGE_GROUPS, INTERESTS } from '../constants'
+import { AGE_GROUPS, COUNTIES, INTERESTS, SUB_REGIONS } from '../constants'
 import { IconShield } from '../Icons'
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -18,7 +18,8 @@ export default function Register() {
   const [step, setStep] = useState(1)
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({
-    fullName: '', email: '', password: '', county: '', ageGroup: '', interests: [], bio: '', birthYear: ''
+    fullName: '', email: '', password: '', county: 'Nairobi', subRegion: '',
+    ageGroup: 'adult', birthYear: '', interests: [], bio: ''
   })
 
   // Email verification state.
@@ -94,6 +95,7 @@ export default function Register() {
         email: form.email,
         password: form.password,
         county: form.county,
+        subRegion: form.subRegion,
         ageGroup: form.ageGroup,
         interests: form.interests,
         bio: form.bio,
@@ -152,11 +154,21 @@ export default function Register() {
               </label>
               <label className="field">
                 <span>County</span>
-                <select value={form.county} onChange={(e) => set({ county: e.target.value })}>
+                <select value={form.county} onChange={(e) => set({ county: e.target.value, subRegion: '' })}>
                   <option value="">Select county</option>
                   {COUNTIES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </label>
+              {SUB_REGIONS[form.county] && (
+                <label className="field">
+                  <span>Area / Neighborhood (optional)</span>
+                  <select value={form.subRegion} onChange={(e) => set({ subRegion: e.target.value })}>
+                    <option value="">Select your area</option>
+                    {SUB_REGIONS[form.county].map((r) => <option key={r} value={r}>{r}</option>)}
+                  </select>
+                  <span className="muted small">Helps you find brothers nearby</span>
+                </label>
+              )}
 
               {underage ? (
                 <div className="notice notice-amber">

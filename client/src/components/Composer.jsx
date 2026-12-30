@@ -3,7 +3,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { Avatar, useToast } from '../ui'
 import { CATEGORIES } from '../constants'
-import { IconSparkle, IconLock, IconMic, IconPlay, IconStop } from '../Icons'
+import { IconSparkle, IconLock, IconMic, IconPlay, IconStop, IconCamera } from '../Icons'
 
 export default function Composer({ groups = [], defaultGroupId = '', onCreated, seed }) {
   const { user } = useAuth()
@@ -17,9 +17,11 @@ export default function Composer({ groups = [], defaultGroupId = '', onCreated, 
   const [recording, setRecording] = useState(false)
   const [audioUrl, setAudioUrl] = useState('')
   const [durationSec, setDurationSec] = useState(0)
+  const [imageUrl, setImageUrl] = useState('')
   const mediaRecorderRef = useRef(null)
   const chunksRef = useRef([])
   const timerRef = useRef(null)
+  const fileInputRef = useRef(null)
 
   useEffect(() => {
     if (seed && seed.text) {
@@ -59,9 +61,30 @@ export default function Composer({ groups = [], defaultGroupId = '', onCreated, 
     }
   }
 
+  const handleImageSelect = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    
+    // Check file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      error('Image too large. Please choose an image under 5MB.')
+      return
+    }
+    
+    // Check file type
+    if (!file.type.startsWith('image/')) {
+      error('Please select an image file.')
+      return
+    }
+    
+    const reader = new FileReader()
+    reader.onload = () => setImageUrl(String(reader.result))
+    reader.readAsDataURL(file)
+  }
+
   const submit = async (e) => {
     e.preventDefault()
-    if (!content.trim() && !audioUrl) return
+    if (!content.trim() && !audioUrl && !imageUrl) return
     setBusy(true)
     try {
       const { post } = await api.createPost({
@@ -70,12 +93,14 @@ export default function Composer({ groups = [], defaultGroupId = '', onCreated, 
         groupId: groupId ? Number(groupId) : null,
         isAnonymous: anonymous,
         audioUrl,
-        durationSec
+        durationSec,
+        imageUrl
       })
       setContent('')
       setAnonymous(false)
       setAudioUrl('')
       setDurationSec(0)
+      setImageUrl('')
       success('Posted. Thank you for sharing.')
       onCreated?.(post)
     } catch (err) {
@@ -107,6 +132,13 @@ export default function Composer({ groups = [], defaultGroupId = '', onCreated, 
         </div>
       )}
 
+      {imageUrl && (
+        <div className="image-preview">
+          <img src={imageUrl} alt="Upload preview" />
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setImageUrl('')}>Remove photo</button>
+        </div>
+      )}
+
       {anonymous && (
         <div className="anon-note">
           <IconLock width={16} height={16} />
@@ -134,7 +166,18 @@ export default function Composer({ groups = [], defaultGroupId = '', onCreated, 
           {recording ? <><IconStop width={16} height={16} /> Stop recording</> : <><IconMic width={16} height={16} /> Voice note</>}
         </button>
 
-        <button className="btn btn-primary" disabled={busy || (!content.trim() && !audioUrl)}>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={handleImageSelect}
+        />
+        <button type="button" className="btn btn-sm btn-outline" onClick={() => fileInputRef.current?.click()}>
+          <IconCamera width={16} height={16} /> Photo
+        </button>
+
+        <button className="btn btn-primary" disabled={busy || (!content.trim() && !audioUrl && !imageUrl)}>
           {busy ? 'Posting…' : 'Post'}
         </button>
       </div>

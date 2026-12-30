@@ -7,6 +7,35 @@ export const COUNTIES = [
   'Tharaka-Nithi', 'Trans Nzoia', 'Turkana', 'Uasin Gishu', 'Vihiga', 'Wajir', 'West Pokot'
 ]
 
+// Sub-regions / neighborhoods for major counties — helps men find brothers nearby
+export const SUB_REGIONS = {
+  'Nairobi': [
+    'CBD / Town', 'Westlands', 'Kasarani', 'Embakasi', 'Dagoretti', 'Langata',
+    'Starehe', 'Kamukunji', 'Makadara', 'Ruaraka', 'Mathare', 'Kibra', 'Roysambu'
+  ],
+  'Mombasa': [
+    'Island / CBD', 'Nyali', 'Bamburi', 'Likoni', 'Changamwe', 'Kisauni', 'Mvita', 'Jomvu'
+  ],
+  'Kisumu': [
+    'CBD / Town', 'Kondele', 'Nyalenda', 'Manyatta', 'Mamboleo', 'Dunga', 'Riat'
+  ],
+  'Nakuru': [
+    'CBD / Town', 'Nakuru East', 'Nakuru West', 'Rongai', 'Naivasha', 'Gilgil', 'Molo'
+  ],
+  'Kiambu': [
+    'Thika', 'Ruiru', 'Juja', 'Kikuyu', 'Limuru', 'Kiambu Town', 'Githunguri', 'Kabete'
+  ],
+  'Uasin Gishu': [
+    'Eldoret CBD', 'Eldoret East', 'Eldoret West', 'Turbo', 'Ziwa', 'Moiben'
+  ],
+  'Machakos': [
+    'Machakos Town', 'Athi River', 'Mavoko', 'Kangundo', 'Mwala', 'Matungulu'
+  ],
+  'Kajiado': [
+    'Kajiado Town', 'Ngong', 'Kitengela', 'Ongata Rongai', 'Loitokitok', 'Kiserian'
+  ]
+}
+
 export const AGE_GROUPS = [
   { value: 'young', label: 'Young man (18–25)', hint: 'Career, education and startup energy.' },
   { value: 'adult', label: 'Adult man (26+)', hint: 'Family, business, leadership and life experience.' }

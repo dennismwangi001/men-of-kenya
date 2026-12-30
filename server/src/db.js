@@ -196,6 +196,9 @@ function migrate() {
   if (!userCols.some((c) => c.name === 'is_founding')) {
     db.exec('ALTER TABLE users ADD COLUMN is_founding INTEGER NOT NULL DEFAULT 0;');
   }
+  if (!userCols.some((c) => c.name === 'sub_region')) {
+    db.exec("ALTER TABLE users ADD COLUMN sub_region TEXT NOT NULL DEFAULT '';");
+  }
 
   const postCols = db.prepare('PRAGMA table_info(posts)').all();
   if (!postCols.some((c) => c.name === 'audio_url')) {
@@ -203,6 +206,9 @@ function migrate() {
   }
   if (!postCols.some((c) => c.name === 'duration_sec')) {
     db.exec('ALTER TABLE posts ADD COLUMN duration_sec INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!postCols.some((c) => c.name === 'image_url')) {
+    db.exec("ALTER TABLE posts ADD COLUMN image_url TEXT NOT NULL DEFAULT '';");
   }
 }
 

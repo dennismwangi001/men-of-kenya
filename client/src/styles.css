@@ -545,6 +545,23 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 }
 .audio-preview audio { max-width: 260px; }
 
+/* ---------------- Image preview ---------------- */
+.image-preview {
+  position: relative; margin: 10px 0; max-width: 400px;
+}
+.image-preview img {
+  width: 100%; height: auto; border-radius: var(--radius-sm); border: 1px solid var(--line);
+}
+.image-preview button {
+  margin-top: 8px;
+}
+
+/* ---------------- Post images ---------------- */
+.post-image {
+  width: 100%; max-width: 600px; height: auto; border-radius: var(--radius-sm);
+  margin-top: 12px; border: 1px solid var(--line); display: block;
+}
+
 /* ---------------- Empty-state action ---------------- */
 .empty-action { margin-top: 16px; }
 

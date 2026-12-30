@@ -60,6 +60,7 @@ export default function PostCard({ post, onReact, onReport, onDelete, showGroupL
 
       <Link to={`/post/${post.id}`} className="post-body">
         <p>{post.content}</p>
+        {post.imageUrl && <img src={post.imageUrl} alt="Post attachment" className="post-image" />}
       </Link>
 
       <footer className="post-foot">

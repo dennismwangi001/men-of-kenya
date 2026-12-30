@@ -102,7 +102,7 @@ router.post('/verify-code', (req, res) => {
 /* ---- Account ----------------------------------------------------------- */
 
 router.post('/register', (req, res) => {
-  const { fullName, email, password, county, ageGroup, interests, bio, emailToken } = req.body || {};
+  const { fullName, email, password, county, subRegion, ageGroup, interests, bio, emailToken } = req.body || {};
   if (!fullName || !email || !password) {
     return res.status(400).json({ error: 'Name, email and password are required.' });
   }
@@ -125,13 +125,14 @@ router.post('/register', (req, res) => {
   // The first 500 members are "founding brothers".
   const founding = db.prepare("SELECT COUNT(*) AS n FROM users WHERE is_demo = 0").get().n < 500 ? 1 : 0;
   const info = db.prepare(`
-    INSERT INTO users (full_name, email, password_hash, email_verified, county, age_group, interests, bio, avatar_color, is_founding)
-    VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
+    INSERT INTO users (full_name, email, password_hash, email_verified, county, sub_region, age_group, interests, bio, avatar_color, is_founding)
+    VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     String(fullName).trim(),
     normalizedEmail,
     bcrypt.hashSync(password, 10),
     county || '',
+    subRegion || '',
     ageGroup,
     JSON.stringify(Array.isArray(interests) ? interests : []),
     bio || '',

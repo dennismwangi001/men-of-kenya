@@ -31,6 +31,7 @@ function serializePost(row, me) {
     content: row.content,
     audioUrl: row.audio_url || '',
     durationSec: row.duration_sec || 0,
+    imageUrl: row.image_url || '',
     category: row.category,
     isAnonymous: anon,
     groupId: row.group_id,
@@ -99,14 +100,15 @@ router.get('/:id', (req, res) => {
 });
 
 router.post('/', requireAuth, (req, res) => {
-  const { content, category, groupId, isAnonymous, audioUrl, durationSec } = req.body || {};
+  const { content, category, groupId, isAnonymous, audioUrl, durationSec, imageUrl } = req.body || {};
   const text = String(content || '').trim().slice(0, 5000);
   const audio = typeof audioUrl === 'string' && audioUrl.startsWith('data:audio/') ? audioUrl : '';
-  if (!text && !audio) return res.status(400).json({ error: 'Write something or record a voice note first.' });
+  const image = typeof imageUrl === 'string' && imageUrl.startsWith('data:image/') ? imageUrl : '';
+  if (!text && !audio && !image) return res.status(400).json({ error: 'Write something, add a photo, or record a voice note first.' });
 
   const info = db.prepare(`
-    INSERT INTO posts (user_id, group_id, content, category, is_anonymous, audio_url, duration_sec)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO posts (user_id, group_id, content, category, is_anonymous, audio_url, duration_sec, image_url)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     req.user.id,
     groupId ? Number(groupId) : null,
@@ -114,7 +116,8 @@ router.post('/', requireAuth, (req, res) => {
     category || 'General',
     isAnonymous ? 1 : 0,
     audio,
-    audio ? Math.max(0, Math.min(300, Number(durationSec) || 0)) : 0
+    audio ? Math.max(0, Math.min(300, Number(durationSec) || 0)) : 0,
+    image
   );
 
   const row = db.prepare(`${POST_SELECT} WHERE p.id = ?`).get(req.user.id, info.lastInsertRowid);

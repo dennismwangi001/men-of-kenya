@@ -20,6 +20,7 @@ function publicUser(row) {
     email: row.email,
     emailVerified: !!row.email_verified,
     county: row.county,
+    subRegion: row.sub_region || '',
     ageGroup: row.age_group,
     interests,
     bio: row.bio,
