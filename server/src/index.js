@@ -6,6 +6,7 @@ const express = require('express');
 const cors = require('cors');
 
 const { attachUser } = require('./auth');
+const { db } = require('./db');
 const { router: authRoutes } = require('./routes/auth');
 const { router: postRoutes } = require('./routes/posts');
 const { router: groupRoutes } = require('./routes/groups');
@@ -45,6 +46,28 @@ app.use('/api/directory', directoryRoutes);
 app.use('/api/prompt', promptRoutes);
 app.use('/api/opportunities', opportunityRoutes);
 app.use('/api/notifications', notificationRoutes);
+
+// Temporary setup endpoint — secured by secret key, no auth required
+// DELETE THIS AFTER SETUP for security
+app.post('/api/setup', (req, res) => {
+  const { secret, email, action } = req.body || {};
+  if (secret !== 'mok-setup-2026-change-this') {
+    return res.status(403).json({ error: 'Invalid secret key.' });
+  }
+  
+  if (action === 'clear-codes') {
+    db.prepare('DELETE FROM email_verifications').run();
+    return res.json({ ok: true, message: 'All verification codes cleared.' });
+  }
+  
+  if (action === 'make-admin' && email) {
+    const info = db.prepare('UPDATE users SET role = ? WHERE email = ?').run('admin', String(email).toLowerCase());
+    if (info.changes === 0) return res.status(404).json({ error: 'User not found. Sign up first.' });
+    return res.json({ ok: true, message: `Admin role set for ${email}` });
+  }
+  
+  res.status(400).json({ error: 'Invalid action. Use "clear-codes" or "make-admin".' });
+});
 
 // Serve the built client if it exists (single-command production run).
 const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');
