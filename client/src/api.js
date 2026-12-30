@@ -1,4 +1,5 @@
 const TOKEN_KEY = 'mok_token'
+const API_BASE = import.meta.env.VITE_API_URL || '/api'
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY)
@@ -14,7 +15,7 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
     const t = getToken()
     if (t) headers.Authorization = `Bearer ${t}`
   }
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined

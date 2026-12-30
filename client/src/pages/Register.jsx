@@ -64,9 +64,9 @@ export default function Register() {
     setOtpState({ sending: true })
     try {
       const res = await api.requestCode(form.email.trim())
-      setOtpState({ sent: true, devCode: res.devCode || '', emailToken: '', code: '' })
+      setOtpState({ sent: true, devCode: res?.devCode || '', emailToken: '', code: '' })
     } catch (err) {
-      error(err.message)
+      error(err.message || 'Could not send code. Please try again.')
     } finally {
       setOtpState({ sending: false })
     }
