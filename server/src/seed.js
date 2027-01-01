@@ -49,7 +49,7 @@ function seed() {
   const people = [
     ['MoK Admin', 'adminmok@gmail.com', hash('dennis001$'), 'Nairobi', 'adult',
       JSON.stringify(['Leadership', 'Business']), 'Platform steward. Keeps MoK safe and useful.', '#0b6b3a', 'admin'],
-    ['Faith Njeri', 'mod@menofkenya.co.ke', hash('Mod@1234'), 'Nairobi', 'adult',
+    ['MoK Moderator', 'moderamok@gmail.com', hash('modmok001$'), 'Nairobi', 'adult',
       JSON.stringify(['Wellness']), 'Community moderator and safeguarding lead.', '#1f6feb', 'moderator'],
     ['Brian Otieno', 'brian@example.com', hash('Member@1234'), 'Nairobi', 'young',
       JSON.stringify(['Business', 'Technology']), 'Building a logistics startup in Nairobi. Happy to talk shop.', '#b45309', 'member'],
