@@ -30,6 +30,8 @@ function serializeEvent(row, me) {
     attendeeCount: row.attendee_count,
     going: !!row.going,
     isMine: me ? row.created_by === me.id : false,
+    isRecurring: !!row.is_recurring,
+    recurrence: row.recurrence ? JSON.parse(row.recurrence) : null,
     organiser: { ...safeUser({ id: row.created_by, full_name: row.full_name, county: row.organiser_county, avatar_color: row.avatar_color, avatar_url: row.avatar_url, is_founding: row.is_founding, role: 'member', age_group: 'adult' }) }
   };
 }
@@ -59,12 +61,12 @@ router.get('/:id', (req, res) => {
 });
 
 router.post('/', requireAuth, (req, res) => {
-  const { title, description, county, location, startsAt, maxAttendees, cost } = req.body || {};
+  const { title, description, county, location, startsAt, maxAttendees, cost, isRecurring, recurrence } = req.body || {};
   if (!title || !startsAt) return res.status(400).json({ error: 'Title and start date/time are required.' });
 
   const info = db.prepare(`
-    INSERT INTO events (title, description, county, location, starts_at, max_attendees, cost, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO events (title, description, county, location, starts_at, max_attendees, cost, created_by, is_recurring, recurrence)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     String(title).trim().slice(0, 140),
     (description || '').slice(0, 3000),
@@ -73,7 +75,9 @@ router.post('/', requireAuth, (req, res) => {
     startsAt,
     Number(maxAttendees) || 0,
     cost || 'Free',
-    req.user.id
+    req.user.id,
+    isRecurring ? 1 : 0,
+    recurrence ? JSON.stringify(recurrence) : null
   );
   const row = db.prepare(`${EVENT_SELECT} WHERE e.id = ?`).get(req.user.id, info.lastInsertRowid);
   res.status(201).json({ event: serializeEvent(row, req.user) });

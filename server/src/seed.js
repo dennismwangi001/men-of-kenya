@@ -25,11 +25,12 @@ function alreadySeeded() {
 function reset() {
   for (const t of ['notifications', 'post_likes', 'comments', 'posts', 'event_attendees', 'events',
     'group_members', 'groups', 'reports', 'resources',
-    'opportunity_interests', 'opportunities', 'email_verifications', 'users']) {
+    'opportunity_interests', 'opportunities', 'email_verifications', 'users',
+    'user_streaks', 'prompts']) {
     db.exec(`DELETE FROM ${t};`);
   }
   db.exec(`DELETE FROM sqlite_sequence WHERE name IN
-    ('users','groups','posts','comments','events','reports','resources','opportunities');`);
+    ('users','groups','posts','comments','events','reports','resources','opportunities','prompts');`);
 }
 
 function seed() {
@@ -352,6 +353,43 @@ function seed() {
     INSERT INTO posts (id, user_id, group_id, content, category, is_anonymous, image_url)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(++pidSeq, 1, null, WELCOME_TEXT, 'Announcement', 0, '/landing.png');
+
+  /* ----------------------------------------------------------------------
+   * Daily / Weekly Prompts — the daily prompt encourages honest sharing;
+   * the Wednesday Wisdom prompt is the special weekly one.
+   * -------------------------------------------------------------------- */
+  const insertPrompt = db.prepare(`
+    INSERT INTO prompts (content, is_weekly, is_active) VALUES (?, ?, 1)
+  `);
+  const DAILY_PROMPTS = [
+    'What is one thing you are proud of this week?',
+    'What is a challenge you are facing right now that you have not told anyone about?',
+    'Who is a man you respect and why?',
+    'What is a money lesson you learned the hard way?',
+    'If you could tell your 20-year-old self one thing, what would it be?',
+    'What does "being a provider" mean to you today?',
+    'What is one habit that changed your life?',
+    'Where do you feel most at peace?',
+    'What is a skill you want to learn this year?',
+    'When did you last ask for help? How did it go?',
+    'What is something you are grateful for right now?',
+    'What does brotherhood look like in practice?'
+  ];
+  for (const p of DAILY_PROMPTS) insertPrompt.run(p, 0);
+
+  const WEDNESDAY_PROMPTS = [
+    'Wednesday Wisdom: A man who knows his values makes decisions faster. What are yours?',
+    'Wednesday Wisdom: Discipline beats motivation. What is one discipline you are keeping this week?',
+    'Wednesday Wisdom: Your network is your net worth — but only if it is real. Who did you check on recently?',
+    'Wednesday Wisdom: Money is a tool, not a master. What is it building for you?',
+    'Wednesday Wisdom: Fatherhood is not about being perfect. It is about showing up. How did you show up today?',
+    'Wednesday Wisdom: The strongest men are not afraid to say "I am struggling." What is weighing on you?',
+    'Wednesday Wisdom: Rest is not quitting. It is part of the work. When did you last rest properly?',
+    'Wednesday Wisdom: A man\'s word is his bond. What promise are you keeping this week?',
+    'Wednesday Wisdom: You become who you spend time with. Who sharpens you?',
+    'Wednesday Wisdom: Small wins compound. What is one small win you can claim today?'
+  ];
+  for (const p of WEDNESDAY_PROMPTS) insertPrompt.run(p, 1);
 
   const stats = {
     users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n,

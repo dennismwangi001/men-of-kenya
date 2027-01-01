@@ -5,7 +5,8 @@ import { api } from '../api'
 import { Avatar } from '../ui'
 import {
   IconHome, IconUsers, IconCircles, IconCalendar, IconShield, IconUser,
-  IconSearch, IconLogout, IconMenu, IconClose, IconBriefcase, IconBell, IconChat
+  IconSearch, IconLogout, IconMenu, IconClose, IconBriefcase, IconBell, IconChat,
+  IconFire
 } from '../Icons'
 
 const NAV = [
@@ -39,6 +40,7 @@ export default function Layout() {
   const [q, setQ] = useState('')
   const [unread, setUnread] = useState(0)
   const [notifOpen, setNotifOpen] = useState(false)
+  const [streak, setStreak] = useState(null)
 
   useEffect(() => {
     if (!user) return
@@ -49,6 +51,27 @@ export default function Layout() {
     const iv = setInterval(tick, 15000)
     return () => clearInterval(iv)
   }, [user])
+
+  // Load streak on mount and when user changes
+  useEffect(() => {
+    if (!user) return
+    const loadStreak = async () => {
+      try {
+        const data = await api.getStreak()
+        setStreak(data)
+      } catch {}
+    }
+    loadStreak()
+  }, [user])
+
+  const doCheckIn = async () => {
+    try {
+      const data = await api.checkIn()
+      setStreak(data)
+    } catch (e) {
+      console.error(e)
+    }
+  }
 
   const doSearch = (e) => {
     e.preventDefault()
@@ -70,6 +93,12 @@ export default function Layout() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search posts, circles, brothers…" aria-label="Search" />
           </form>
           <div className="topbar-actions">
+            {streak && streak.current_streak > 0 && (
+              <div className="streak-badge" title={`${streak.current_streak} day streak ${streak.longest_streak > streak.current_streak ? `(${streak.longest_streak} best)` : ''}`}>
+                <IconFire width={16} height={16} />
+                <span>{streak.current_streak}</span>
+              </div>
+            )}
             <button className="icon-btn" onClick={() => setNotifOpen(!notifOpen)} title="Notifications" aria-label="Notifications">
               <IconBell width={19} height={19} />
               {unread > 0 && <span className="notif-badge">{unread > 99 ? '99+' : unread}</span>}
@@ -115,10 +144,26 @@ export default function Layout() {
             <div className="side-user-info">
               <strong>{user?.fullName}</strong>
               <small>{user?.county || 'Kenya'}</small>
+              {streak && (
+                <div className="side-streak">
+                  <IconFire width={12} height={12} />
+                  <span>{streak.current_streak} day streak</span>
+                  {streak.longest_streak > streak.current_streak && (
+                    <span className="muted"> • best: {streak.longest_streak}</span>
+                  )}
+                </div>
+              )}
             </div>
-            <button className="icon-btn" onClick={handleLogout} title="Sign out" aria-label="Sign out">
-              <IconLogout width={18} height={18} />
-            </button>
+            <div className="side-user-actions">
+              {streak && streak.can_check_in && (
+                <button className="link-btn small streak-checkin" onClick={doCheckIn}>
+                  Check in
+                </button>
+              )}
+              <button className="icon-btn" onClick={handleLogout} title="Sign out" aria-label="Sign out">
+                <IconLogout width={18} height={18} />
+              </button>
+            </div>
           </div>
         </aside>
 

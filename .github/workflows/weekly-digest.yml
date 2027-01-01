@@ -1,0 +1,54 @@
+name: Weekly Digest Email
+
+on:
+  schedule:
+    # Every Sunday at 8:00 AM EAT (5:00 AM UTC)
+    - cron: '0 5 * * 0'
+  workflow_dispatch:  # Allow manual trigger
+
+jobs:
+  weekly-digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    env:
+      TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+      TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+      MOK_JWT_SECRET: ${{ secrets.MOK_JWT_SECRET }}
+      EMAIL_PROVIDER: ${{ secrets.EMAIL_PROVIDER }}
+      EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+      BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      PORT: 4000
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: server/package-lock.json
+      
+      - name: Install server dependencies
+        run: cd server && npm ci
+      
+      - name: Run weekly digest script
+        run: cd server && node src/scripts/weekly-digest.js
+        env:
+          # Re-declare for the script execution
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          MOK_JWT_SECRET: ${{ secrets.MOK_JWT_SECRET }}
+          EMAIL_PROVIDER: ${{ secrets.EMAIL_PROVIDER }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "Weekly digest failed! Check the workflow logs."
+          # Could add Slack/Discord webhook notification here

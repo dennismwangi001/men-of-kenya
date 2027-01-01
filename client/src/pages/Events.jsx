@@ -4,7 +4,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { Modal, RowsSkeleton, EmptyState, Chip, formatDate, formatTime, useToast } from '../ui'
 import { COUNTIES } from '../constants'
-import { IconCalendar, IconPlus, IconPin, IconUser, IconShield } from '../Icons'
+import { IconCalendar, IconPlus, IconPin, IconUser, IconShield, IconRepeat } from '../Icons'
 
 export default function Events() {
   const { user } = useAuth()
@@ -74,11 +74,15 @@ export default function Events() {
                 <span>{new Date(ev.startsAt).toLocaleDateString('en-KE', { month: 'short' })}</span>
               </div>
               <div className="event-info">
-                <Link to={`/events/${ev.id}`} className="event-title">{ev.title}</Link>
+                <Link to={`/events/${ev.id}`} className="event-title">
+                  {ev.title}
+                  {ev.isRecurring && <span className="recurring-badge" title="Recurring event"><IconRepeat width={12} height={12} /></span>}
+                </Link>
                 <div className="muted small cluster">
                   <span className="inline-icon"><IconCalendar width={14} height={14} />{formatDate(ev.startsAt)} · {formatTime(ev.startsAt)}</span>
                   {ev.location && <span className="inline-icon"><IconPin width={14} height={14} />{ev.location}{ev.county ? `, ${ev.county}` : ''}</span>}
                   <span className="inline-icon"><IconUser width={14} height={14} />{ev.attendeeCount} going</span>
+                  {ev.isRecurring && ev.recurrence && <span className="inline-icon recurring-text"><IconRepeat width={14} height={14} />Weekly on {['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][ev.recurrence.day]}</span>}
                 </div>
               </div>
               <div className="event-side">
@@ -107,18 +111,35 @@ function CreateEvent({ open, onClose, onCreated }) {
   const { error, success } = useToast()
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({
-    title: '', description: '', county: user?.county || '', location: '', startsAt: '', maxAttendees: '', cost: 'Free'
+    title: '', description: '', county: user?.county || '', location: '', startsAt: '', maxAttendees: '', cost: 'Free',
+    isRecurring: false, recurrence: null
   })
 
   const submit = async () => {
     if (!form.title.trim() || !form.startsAt) { error('Add a title and a start date/time.'); return }
     setBusy(true)
     try {
-      await api.createEvent({ ...form, maxAttendees: Number(form.maxAttendees) || 0 })
+      const payload = {
+        ...form,
+        maxAttendees: Number(form.maxAttendees) || 0,
+        isRecurring: form.isRecurring ? 1 : 0,
+        recurrence: form.isRecurring ? { freq: 'weekly', day: 6 } : null // 6 = Saturday
+      }
+      await api.createEvent(payload)
       success('Event published.')
       onCreated()
     } catch (err) { error(err.message) } finally { setBusy(false) }
   }
+
+  const days = [
+    { value: 0, label: 'Sunday' },
+    { value: 1, label: 'Monday' },
+    { value: 2, label: 'Tuesday' },
+    { value: 3, label: 'Wednesday' },
+    { value: 4, label: 'Thursday' },
+    { value: 5, label: 'Friday' },
+    { value: 6, label: 'Saturday' }
+  ]
 
   return (
     <Modal open={open} onClose={onClose} title="Host a meetup" wide
@@ -146,6 +167,27 @@ function CreateEvent({ open, onClose, onCreated }) {
       </div>
       <label className="field"><span>Cost</span>
         <input value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} placeholder="Free or e.g. KES 500" /></label>
+      
+      <hr style={{margin: '16px 0', borderColor: 'var(--line)'}} />
+      <label className="field checkbox-field">
+        <input
+          type="checkbox"
+          checked={form.isRecurring}
+          onChange={(e) => setForm({ ...form, isRecurring: e.target.checked, recurrence: e.target.checked ? { freq: 'weekly', day: 6 } : null })}
+        />
+        <span style={{fontWeight: 600}}>Make this a recurring event</span>
+      </label>
+      {form.isRecurring && (
+        <div className="field-row" style={{marginTop: 8}}>
+          <label className="field"><span>Repeat every week on</span>
+            <select
+              value={form.recurrence?.day ?? 6}
+              onChange={(e) => setForm({ ...form, recurrence: { ...form.recurrence, day: Number(e.target.value) } })}
+            >
+              {days.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+            </select></label>
+        </div>
+      )}
     </Modal>
   )
 }

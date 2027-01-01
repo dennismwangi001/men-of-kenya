@@ -29,3 +29,5 @@ export const IconMic = (p) => (<svg {...base} {...p}><path d="M12 3.5v9M8 7.5h8M
 export const IconPlay = (p) => (<svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M10 8.5l6 3.5-6 3.5Z" /></svg>)
 export const IconStop = (p) => (<svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><rect x="8.5" y="8.5" width="7" height="7" /></svg>)
 export const IconCamera = (p) => (<svg {...base} {...p}><path d="M3 8.5l2-2h4l2-2h4l2 2h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z" /><circle cx="12" cy="13" r="3.5" /></svg>)
+export const IconFire = (p) => (<svg {...base} {...p}><path d="M8.5 14.5A2.5 2.5 0 0 1 11 12c0-1.38-.5-2.54-1-3.56a5 5 0 1 1 9.92 2.3" /><path d="M15.5 14.5A2.5 2.5 0 0 0 13 12c0-1.38.5-2.54 1-3.56a5 5 0 1 0-9.92 2.3" /><path d="M8.5 14.5c0 3.5 6 4 11 0" /></svg>)
+export const IconRepeat = (p) => (<svg {...base} {...p}><path d="M4 9v6h6M20 15v-6h-6" /><path d="m2 2 10 10m0-10 10 10" /></svg>)

@@ -108,6 +108,10 @@ export const api = {
   chatSend: (room, content) => request('/chat/messages', { method: 'POST', body: { room, content } }),
   chatRemove: (id) => request(`/chat/messages/${id}`, { method: 'DELETE' }),
 
+  // Streaks
+  getStreak: () => request('/streaks/me'),
+  checkIn: () => request('/streaks/check-in', { method: 'POST' }),
+
   notifications: () => request('/notifications'),
   unreadCount: () => request('/notifications/unread'),
   markNotificationsRead: () => request('/notifications/read', { method: 'POST' })

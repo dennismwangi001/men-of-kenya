@@ -106,20 +106,6 @@ function migrate() {
       PRIMARY KEY (post_id, user_id)
     );
 
-    CREATE TABLE IF NOT EXISTS events (
-      id           INTEGER PRIMARY KEY AUTOINCREMENT,
-      title        TEXT    NOT NULL,
-      description  TEXT    NOT NULL DEFAULT '',
-      county       TEXT    NOT NULL DEFAULT '',
-      location     TEXT    NOT NULL DEFAULT '',
-      starts_at    TEXT    NOT NULL,
-      max_attendees INTEGER NOT NULL DEFAULT 0,
-      cost         TEXT    NOT NULL DEFAULT 'Free',
-      created_by   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      status       TEXT    NOT NULL DEFAULT 'published', -- published | cancelled
-      created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
-    );
-
     CREATE TABLE IF NOT EXISTS event_attendees (
       event_id   INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
       user_id    INTEGER NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
@@ -197,6 +183,38 @@ function migrate() {
       created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS user_streaks (
+      user_id       INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      current_streak INTEGER NOT NULL DEFAULT 0,
+      longest_streak INTEGER NOT NULL DEFAULT 0,
+      last_check_in  TEXT,                               -- date string YYYY-MM-DD
+      updated_at     TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS prompts (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      content     TEXT    NOT NULL,
+      is_weekly   INTEGER NOT NULL DEFAULT 0,           -- 1 = Wednesday Wisdom
+      is_active   INTEGER NOT NULL DEFAULT 1,
+      created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS events (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      title        TEXT    NOT NULL,
+      description  TEXT    NOT NULL DEFAULT '',
+      county       TEXT    NOT NULL DEFAULT '',
+      location     TEXT    NOT NULL DEFAULT '',
+      starts_at    TEXT    NOT NULL,
+      max_attendees INTEGER NOT NULL DEFAULT 0,
+      cost         TEXT    NOT NULL DEFAULT 'Free',
+      created_by   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status       TEXT    NOT NULL DEFAULT 'published', -- published | cancelled
+      is_recurring INTEGER NOT NULL DEFAULT 0,           -- 1 = recurring template
+      recurrence   TEXT,                                 -- JSON: {freq: 'weekly', day: 6} (0=Sun, 6=Sat)
+      created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_posts_created   ON posts(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_posts_group     ON posts(group_id);
     CREATE INDEX IF NOT EXISTS idx_comments_post   ON comments(post_id);
@@ -238,6 +256,15 @@ function migrate() {
   }
   if (!postCols.some((c) => c.name === 'image_url')) {
     db.exec("ALTER TABLE posts ADD COLUMN image_url TEXT NOT NULL DEFAULT '';");
+  }
+
+  // Events table — recurring support
+  const eventCols = db.prepare('PRAGMA table_info(events)').all();
+  if (!eventCols.some((c) => c.name === 'is_recurring')) {
+    db.exec('ALTER TABLE events ADD COLUMN is_recurring INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!eventCols.some((c) => c.name === 'recurrence')) {
+    db.exec('ALTER TABLE events ADD COLUMN recurrence TEXT;');
   }
 }
 

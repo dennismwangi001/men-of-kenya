@@ -7,7 +7,7 @@ import Composer from '../components/Composer'
 import PostCard from '../components/PostCard'
 import ReportDialog from '../components/ReportDialog'
 import { CATEGORIES } from '../constants'
-import { IconCircles, IconChatHeart } from '../Icons'
+import { IconCircles, IconChatHeart, IconFire } from '../Icons'
 
 const SCOPES = [
   { value: 'all', label: 'Everyone' },
@@ -30,6 +30,7 @@ export default function Feed() {
   const [loading, setLoading] = useState(true)
   const [report, setReport] = useState(null)
   const [prompt, setPrompt] = useState('')
+  const [isWednesday, setIsWednesday] = useState(false)
   const [seed, setSeed] = useState(null)
 
   const load = useCallback(async () => {
@@ -54,7 +55,10 @@ export default function Feed() {
   }, [])
 
   useEffect(() => {
-    api.dailyPrompt().then(({ prompt }) => setPrompt(prompt)).catch(() => {})
+    api.dailyPrompt().then(({ prompt, is_wednesday }) => {
+      setPrompt(prompt)
+      setIsWednesday(!!is_wednesday)
+    }).catch(() => {})
   }, [])
 
   const answerPrompt = () => setSeed({ text: `Today\u2019s question: ${prompt}\n\n`, nonce: Date.now() })
@@ -92,10 +96,10 @@ export default function Feed() {
       </div>
 
       {prompt && (
-        <div className="prompt-card">
+        <div className={`prompt-card ${isWednesday ? 'prompt-card--wednesday' : ''}`}>
           <div className="prompt-head">
-            <IconChatHeart width={18} height={18} />
-            <span>Today&rsquo;s question</span>
+            {isWednesday ? <IconFire width={18} height={18} /> : <IconChatHeart width={18} height={18} />}
+            <span>{isWednesday ? 'Wednesday Wisdom' : 'Today&rsquo;s question'}</span>
           </div>
           <p className="prompt-text">{prompt}</p>
           <button className="btn btn-outline btn-sm" onClick={answerPrompt}>Share your answer</button>
