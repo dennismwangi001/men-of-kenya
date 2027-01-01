@@ -55,19 +55,30 @@ app.post('/api/setup', (req, res) => {
   if (secret !== 'mok-setup-2026-change-this') {
     return res.status(403).json({ error: 'Invalid secret key.' });
   }
-  
-  if (action === 'clear-codes') {
-    db.prepare('DELETE FROM email_verifications').run();
-    return res.json({ ok: true, message: 'All verification codes cleared.' });
+
+  try {
+    if (action === 'clear-codes') {
+      db.prepare('DELETE FROM email_verifications').run();
+      return res.json({ ok: true, message: 'All verification codes cleared.' });
+    }
+
+    if (action === 'list-users') {
+      const users = db.prepare('SELECT id, email, role, created_at FROM users ORDER BY id LIMIT 50').all();
+      return res.json({ ok: true, count: users.length, users });
+    }
+
+    if (action === 'make-admin' && email) {
+      const target = String(email).toLowerCase().trim();
+      const user = db.prepare('SELECT id, role FROM users WHERE email = ?').get(target);
+      if (!user) return res.status(404).json({ error: `User not found for ${target}. Sign up first.` });
+      db.prepare('UPDATE users SET role = ? WHERE id = ?').run('admin', user.id);
+      return res.json({ ok: true, message: `Admin role set for ${target}`, userId: user.id });
+    }
+
+    res.status(400).json({ error: 'Invalid action.' });
+  } catch (e) {
+    res.status(500).json({ error: String((e && e.message) || e) });
   }
-  
-  if (action === 'make-admin' && email) {
-    const info = db.prepare('UPDATE users SET role = ? WHERE email = ?').run('admin', String(email).toLowerCase());
-    if (info.changes === 0) return res.status(404).json({ error: 'User not found. Sign up first.' });
-    return res.json({ ok: true, message: `Admin role set for ${email}` });
-  }
-  
-  res.status(400).json({ error: 'Invalid action. Use "clear-codes" or "make-admin".' });
 });
 
 // Serve the built client if it exists (single-command production run).
