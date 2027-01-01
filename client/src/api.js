@@ -84,6 +84,26 @@ export const api = {
   adminUsers: (params) => request(`/admin/users${qs(params)}`),
   adminUpdateUser: (id, payload) => request(`/admin/users/${id}`, { method: 'PATCH', body: payload }),
 
+  adminGroups: () => request('/admin/groups'),
+  adminCreateGroup: (payload) => request('/admin/groups', { method: 'POST', body: payload }),
+  adminUpdateGroup: (id, payload) => request(`/admin/groups/${id}`, { method: 'PATCH', body: payload }),
+  adminDeleteGroup: (id) => request(`/admin/groups/${id}`, { method: 'DELETE' }),
+
+  adminEvents: () => request('/admin/events'),
+  adminCreateEvent: (payload) => request('/admin/events', { method: 'POST', body: payload }),
+  adminUpdateEvent: (id, payload) => request(`/admin/events/${id}`, { method: 'PATCH', body: payload }),
+  adminDeleteEvent: (id) => request(`/admin/events/${id}`, { method: 'DELETE' }),
+
+  adminResources: () => request('/admin/resources'),
+  adminCreateResource: (payload) => request('/admin/resources', { method: 'POST', body: payload }),
+  adminUpdateResource: (id, payload) => request(`/admin/resources/${id}`, { method: 'PATCH', body: payload }),
+  adminDeleteResource: (id) => request(`/admin/resources/${id}`, { method: 'DELETE' }),
+
+  adminContent: (params) => request(`/admin/content${qs(params)}`),
+  adminUpdateContent: (id, payload) => request(`/admin/content/posts/${id}`, { method: 'PATCH', body: payload }),
+
+  adminAnnounce: (payload) => request('/admin/announce', { method: 'POST', body: payload }),
+
   notifications: () => request('/notifications'),
   unreadCount: () => request('/notifications/unread'),
   markNotificationsRead: () => request('/notifications/read', { method: 'POST' })

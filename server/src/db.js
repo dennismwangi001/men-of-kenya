@@ -18,6 +18,12 @@ const TURSO_TOKEN = process.env.TURSO_AUTH_TOKEN || '';
 
 let db;
 if (TURSO_URL) {
+  // A URL with no token is the most common misconfiguration — fail loudly and early.
+  if (!TURSO_TOKEN) {
+    console.error('[db] TURSO_DATABASE_URL is set but TURSO_AUTH_TOKEN is empty.');
+    console.error('     Add TURSO_AUTH_TOKEN to server/.env (Turso dashboard → your database → Create Token).');
+    process.exit(1);
+  }
   // Synchronous libsql client — API-compatible with node:sqlite.
   const Database = require('libsql');
   db = new Database(TURSO_URL, { authToken: TURSO_TOKEN });
@@ -225,6 +231,20 @@ function migrate() {
   }
 }
 
-migrate();
+try {
+  migrate();
+} catch (err) {
+  const msg = String((err && err.message) || err);
+  if (TURSO_URL && /jwt|base64|auth|token|unauthor|401|403/i.test(msg)) {
+    console.error('\n[db] Could not authenticate with Turso.');
+    console.error('     This almost always means TURSO_AUTH_TOKEN is wrong, truncated, expired or has spaces.');
+    console.error('     Fix: Turso dashboard → your database → "Create Token" → paste the whole token');
+    console.error('     (one line, no quotes) as TURSO_AUTH_TOKEN in server/.env.');
+    console.error('     Raw error:', msg, '\n');
+  } else {
+    console.error('[db] Database setup failed:', msg);
+  }
+  process.exit(1);
+}
 
 module.exports = { db, DB_PATH, usingTurso: Boolean(TURSO_URL) };
