@@ -67,17 +67,18 @@ export const AGE_GROUPS = [
 ]
 
 export const INTERESTS = [
-  'Business', 'Money', 'Technology', 'Fitness', 'Sports', 'Fatherhood',
+  'Business', 'Money', 'Technology', 'Fitness', 'Sports', 'Football', 'Fatherhood',
   'Wellness', 'Health', 'Recovery', 'Farming', 'Transport', 'Construction',
-  'Recreation', 'Mentorship', 'Leadership', 'Faith', 'Career', 'Education', 'Diaspora'
+  'Recreation', 'Mentorship', 'Leadership', 'Faith', 'Career', 'Education', 'Diaspora',
+  'Politics'
 ]
 
 export const CATEGORIES = [
   'General', 'Business', 'Money', 'Career', 'Job Hunting',
   'Technology', 'Wellness', 'Health', 'Grief & Loss', 'Recovery',
-  'Fatherhood', 'Relationships', 'Fitness', 'Sports', 'Faith',
-  'Leadership', 'Mentorship', 'Land & Property', 'Diaspora', 'Education',
-  'Encouragement'
+  'Fatherhood', 'Relationships', 'Fitness', 'Sports', 'Football',
+  'Faith', 'Leadership', 'Mentorship', 'Land & Property', 'Diaspora', 'Education',
+  'Encouragement', 'Politics'
 ]
 
 export const REPORT_REASONS = [
