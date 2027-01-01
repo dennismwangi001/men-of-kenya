@@ -75,6 +75,10 @@ app.post('/api/setup', (req, res) => {
       return res.json({ ok: true, message: `Admin role set for ${target}`, userId: user.id });
     }
 
+    if (action === 'last-error') {
+      return res.json({ ok: true, error: global.__lastError || '(none)' });
+    }
+
     res.status(400).json({ error: 'Invalid action.' });
   } catch (e) {
     res.status(500).json({ error: String((e && e.message) || e) });
@@ -90,7 +94,17 @@ if (fs.existsSync(clientDist)) {
 
 app.use((err, _req, res, _next) => {
   console.error(err);
+  global.__lastError = (err && err.stack) ? String(err.stack).slice(0, 3000) : String(err);
   res.status(500).json({ error: 'Something went wrong on our side.' });
+});
+
+process.on('uncaughtException', (e) => {
+  global.__lastError = 'UNCAUGHT: ' + String((e && e.stack) || e).slice(0, 2800);
+  console.error('uncaughtException', e);
+});
+process.on('unhandledRejection', (e) => {
+  global.__lastError = 'UNHANDLED: ' + String((e && e.stack) || e).slice(0, 2800);
+  console.error('unhandledRejection', e);
 });
 
 app.listen(PORT, () => {
