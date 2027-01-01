@@ -67,7 +67,8 @@ router.post('/request-code', async (req, res) => {
 
   try {
     await sendEmail(email, subject, text, html);
-  } catch {
+  } catch (err) {
+    console.error('[auth] email send failed:', err && err.message);
     return res.status(502).json({ error: 'We could not send the email just now. Please try again.' });
   }
 
@@ -195,7 +196,8 @@ router.post('/request-reset', async (req, res) => {
   
   try {
     await sendEmail(email, subject, text, html);
-  } catch {
+  } catch (err) {
+    console.error('[auth] email send failed:', err && err.message);
     return res.status(502).json({ error: 'We could not send the email just now. Please try again.' });
   }
   
