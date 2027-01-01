@@ -48,43 +48,6 @@ app.use('/api/prompt', promptRoutes);
 app.use('/api/opportunities', opportunityRoutes);
 app.use('/api/notifications', notificationRoutes);
 
-// Temporary setup endpoint — secured by secret key, no auth required
-// DELETE THIS AFTER SETUP for security
-app.post('/api/setup', (req, res) => {
-  const { secret, email, action } = req.body || {};
-  if (secret !== 'mok-setup-2026-change-this') {
-    return res.status(403).json({ error: 'Invalid secret key.' });
-  }
-
-  try {
-    if (action === 'clear-codes') {
-      db.prepare('DELETE FROM email_verifications').run();
-      return res.json({ ok: true, message: 'All verification codes cleared.' });
-    }
-
-    if (action === 'list-users') {
-      const users = db.prepare('SELECT id, email, role, created_at FROM users ORDER BY id LIMIT 50').all();
-      return res.json({ ok: true, count: users.length, users });
-    }
-
-    if (action === 'make-admin' && email) {
-      const target = String(email).toLowerCase().trim();
-      const user = db.prepare('SELECT id, role FROM users WHERE email = ?').get(target);
-      if (!user) return res.status(404).json({ error: `User not found for ${target}. Sign up first.` });
-      db.prepare('UPDATE users SET role = ? WHERE id = ?').run('admin', user.id);
-      return res.json({ ok: true, message: `Admin role set for ${target}`, userId: user.id });
-    }
-
-    if (action === 'last-error') {
-      return res.json({ ok: true, error: global.__lastError || '(none)' });
-    }
-
-    res.status(400).json({ error: 'Invalid action.' });
-  } catch (e) {
-    res.status(500).json({ error: String((e && e.message) || e) });
-  }
-});
-
 // Serve the built client if it exists (single-command production run).
 const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
@@ -94,17 +57,7 @@ if (fs.existsSync(clientDist)) {
 
 app.use((err, _req, res, _next) => {
   console.error(err);
-  global.__lastError = (err && err.stack) ? String(err.stack).slice(0, 3000) : String(err);
   res.status(500).json({ error: 'Something went wrong on our side.' });
-});
-
-process.on('uncaughtException', (e) => {
-  global.__lastError = 'UNCAUGHT: ' + String((e && e.stack) || e).slice(0, 2800);
-  console.error('uncaughtException', e);
-});
-process.on('unhandledRejection', (e) => {
-  global.__lastError = 'UNHANDLED: ' + String((e && e.stack) || e).slice(0, 2800);
-  console.error('unhandledRejection', e);
 });
 
 app.listen(PORT, () => {
