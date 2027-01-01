@@ -188,11 +188,21 @@ function migrate() {
       created_at TEXT    NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS messages (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      room         TEXT    NOT NULL,                    -- general | county:<name> | area:<county>|<sub>
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      content      TEXT    NOT NULL,
+      status       TEXT    NOT NULL DEFAULT 'visible',  -- visible | removed
+      created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_posts_created   ON posts(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_posts_group     ON posts(group_id);
     CREATE INDEX IF NOT EXISTS idx_comments_post   ON comments(post_id);
     CREATE INDEX IF NOT EXISTS idx_reports_status  ON reports(status);
     CREATE INDEX IF NOT EXISTS idx_notif_user      ON notifications(user_id, read_at);
+    CREATE INDEX IF NOT EXISTS idx_messages_room   ON messages(room, id);
   `);
 
   // Additive migrations for databases created before a column existed.

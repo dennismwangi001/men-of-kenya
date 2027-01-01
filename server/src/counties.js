@@ -10,4 +10,34 @@ const COUNTIES = [
   'Tharaka-Nithi', 'Trans Nzoia', 'Turkana', 'Uasin Gishu', 'Vihiga', 'Wajir', 'West Pokot'
 ];
 
-module.exports = { COUNTIES };
+// Sub-county / neighbourhood areas for the major counties — used for area chat rooms.
+// Keys must stay in sync with client/src/constants.js SUB_REGIONS.
+const SUB_REGIONS = {
+  'Nairobi': [
+    'CBD / Town', 'Westlands', 'Kasarani', 'Embakasi', 'Dagoretti', 'Langata',
+    'Starehe', 'Kamukunji', 'Makadara', 'Ruaraka', 'Mathare', 'Kibra', 'Roysambu'
+  ],
+  'Mombasa': [
+    'Island / CBD', 'Nyali', 'Bamburi', 'Likoni', 'Changamwe', 'Kisauni', 'Mvita', 'Jomvu'
+  ],
+  'Kisumu': [
+    'CBD / Town', 'Kondele', 'Nyalenda', 'Manyatta', 'Mamboleo', 'Dunga', 'Riat'
+  ],
+  'Nakuru': [
+    'CBD / Town', 'Nakuru East', 'Nakuru West', 'Rongai', 'Naivasha', 'Gilgil', 'Molo'
+  ],
+  'Kiambu': [
+    'Thika', 'Ruiru', 'Juja', 'Kikuyu', 'Limuru', 'Kiambu Town', 'Githunguri', 'Kabete'
+  ],
+  'Uasin Gishu': [
+    'Eldoret CBD', 'Eldoret East', 'Eldoret West', 'Turbo', 'Ziwa', 'Moiben'
+  ],
+  'Machakos': [
+    'Machakos Town', 'Athi River', 'Mavoko', 'Kangundo', 'Mwala', 'Matungulu'
+  ],
+  'Kajiado': [
+    'Kajiado Town', 'Ngong', 'Kitengela', 'Ongata Rongai', 'Loitokitok', 'Kiserian'
+  ]
+};
+
+module.exports = { COUNTIES, SUB_REGIONS };

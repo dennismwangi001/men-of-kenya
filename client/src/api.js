@@ -104,6 +104,10 @@ export const api = {
 
   adminAnnounce: (payload) => request('/admin/announce', { method: 'POST', body: payload }),
 
+  chatMessages: (room, after = 0) => request(`/chat/messages${qs({ room, after: after || undefined })}`),
+  chatSend: (room, content) => request('/chat/messages', { method: 'POST', body: { room, content } }),
+  chatRemove: (id) => request(`/chat/messages/${id}`, { method: 'DELETE' }),
+
   notifications: () => request('/notifications'),
   unreadCount: () => request('/notifications/unread'),
   markNotificationsRead: () => request('/notifications/read', { method: 'POST' })

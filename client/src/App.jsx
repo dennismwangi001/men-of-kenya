@@ -11,6 +11,7 @@ import Feed from './pages/Feed'
 import PostDetail from './pages/PostDetail'
 import Circles from './pages/Circles'
 import CircleDetail from './pages/CircleDetail'
+import Chat from './pages/Chat'
 import Events from './pages/Events'
 import EventDetail from './pages/EventDetail'
 import Brothers from './pages/Brothers'
@@ -55,6 +56,7 @@ export default function App() {
         <Route path="/post/:id" element={<PostDetail />} />
         <Route path="/circles" element={<Circles />} />
         <Route path="/circles/:id" element={<CircleDetail />} />
+        <Route path="/chat" element={<Chat />} />
         <Route path="/events" element={<Events />} />
         <Route path="/events/:id" element={<EventDetail />} />
         <Route path="/brothers" element={<Brothers />} />

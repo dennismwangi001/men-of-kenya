@@ -5,13 +5,14 @@ import { api } from '../api'
 import { Avatar } from '../ui'
 import {
   IconHome, IconUsers, IconCircles, IconCalendar, IconShield, IconUser,
-  IconSearch, IconLogout, IconMenu, IconClose, IconBriefcase, IconBell
+  IconSearch, IconLogout, IconMenu, IconClose, IconBriefcase, IconBell, IconChat
 } from '../Icons'
 
 const NAV = [
   { to: '/feed', label: 'Home', Icon: IconHome },
   { to: '/brothers', label: 'Brothers', Icon: IconUsers },
   { to: '/circles', label: 'Circles', Icon: IconCircles },
+  { to: '/chat', label: 'Chat', Icon: IconChat },
   { to: '/opportunities', label: 'Opportunities', short: 'Opps', Icon: IconBriefcase },
   { to: '/events', label: 'Meetups', Icon: IconCalendar },
   { to: '/support', label: 'Support', Icon: IconShield },
