@@ -18,6 +18,7 @@ import Opportunities from './pages/Opportunities'
 import Support from './pages/Support'
 import Profile from './pages/Profile'
 import Guidelines from './pages/Guidelines'
+import { Privacy, Terms } from './pages/Legal'
 import Admin from './pages/Admin'
 
 function Protected({ children }) {
@@ -46,6 +47,8 @@ export default function App() {
       <Route path="/forgot-password" element={user ? <Navigate to="/feed" replace /> : <ForgotPassword />} />
       <Route path="/reset-password" element={user ? <Navigate to="/feed" replace /> : <ResetPassword />} />
       <Route path="/guidelines" element={<Guidelines />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
 
       <Route element={<Protected><Layout /></Protected>}>
         <Route path="/feed" element={<Feed />} />

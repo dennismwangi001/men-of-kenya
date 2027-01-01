@@ -1,21 +1,34 @@
 'use strict';
 
-require('./env'); // load server/.env before reading MOK_DB
+require('./env'); // load server/.env before reading any env vars
 
 const path = require('node:path');
 const fs = require('node:fs');
-const { DatabaseSync } = require('node:sqlite');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const DB_PATH = process.env.MOK_DB || path.join(DATA_DIR, 'mok.db');
-const db = new DatabaseSync(DB_PATH);
 
-// Use a single-file rollback journal (not WAL) so all committed data lives in
-// mok.db itself — simpler to copy, back up and move around.
-db.exec('PRAGMA journal_mode = DELETE;');
-db.exec('PRAGMA foreign_keys = ON;');
+// Hosted libSQL (Turso) keeps data alive across redeploys. When TURSO_DATABASE_URL
+// is set we talk to Turso; otherwise we fall back to a local SQLite file so
+// development works offline with no setup.
+const TURSO_URL = process.env.TURSO_DATABASE_URL || '';
+const TURSO_TOKEN = process.env.TURSO_AUTH_TOKEN || '';
+
+let db;
+if (TURSO_URL) {
+  // Synchronous libsql client — API-compatible with node:sqlite.
+  const Database = require('libsql');
+  db = new Database(TURSO_URL, { authToken: TURSO_TOKEN });
+  console.log('[db] connected to Turso:', TURSO_URL.replace(/\/\/.*@/, '//'));
+} else {
+  const { DatabaseSync } = require('node:sqlite');
+  db = new DatabaseSync(DB_PATH);
+  // Single-file rollback journal so all committed data lives in mok.db itself.
+  db.exec('PRAGMA journal_mode = DELETE;');
+  db.exec('PRAGMA foreign_keys = ON;');
+}
 
 function migrate() {
   db.exec(`
@@ -214,4 +227,4 @@ function migrate() {
 
 migrate();
 
-module.exports = { db, DB_PATH };
+module.exports = { db, DB_PATH, usingTurso: Boolean(TURSO_URL) };

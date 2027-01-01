@@ -1,186 +1,115 @@
-# Deploying Men of Kenya to Render (Free Tier)
+# Deploying Men of Kenya — Render + Turso (all free)
 
-## Overview
+Two Render services + one free Turso database.
 
-This guide deploys the MoK app to **Render** (free tier):
-- Backend: Node.js web service (port 4000)
-- Frontend: Static site (built React app)
-- Database: SQLite (stored locally on the server)
+| Piece | Where | Cost |
+|-------|-------|------|
+| Backend API | Render Web Service (Root Dir: `server`) | Free |
+| Frontend | Render Static Site (Root Dir: `client`) | Free |
+| Database | **Turso** (hosted libSQL) | Free |
+| Email | Brevo (300/day) | Free |
 
-**Free tier limits:**
-- 750 hours/month (~31 days of uptime)
-- 512 MB RAM
-- SQLite database persists on disk
-
----
-
-## Step 1: Prepare Your Repository
-
-1. **Push your code to GitHub** (if not already done):
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit - Men of Kenya MVP"
-   git branch -M main
-   git remote add origin https://github.com/YOUR_USERNAME/men-of-kenya.git
-   git push -u origin main
-   ```
-
-2. **Make sure `.env` is NOT committed** (check `.gitignore` includes `.env`)
+> **Why Turso?** Render's free tier has an **ephemeral disk** — the local SQLite
+> file is wiped on every redeploy/restart. Turso stores the database off-instance,
+> so member data survives. Without Turso you **will lose all data**.
 
 ---
 
-## Step 2: Create Render Account
+## Step 1 — Create the Turso database
 
-1. Go to https://render.com
-2. Sign up with GitHub (free tier)
-3. Verify your email
+1. Sign up free at https://turso.tech (GitHub login works).
+2. Create a database (any name, pick the region closest to you, e.g. `aws-eu-west-1` or `aws-us-east-1`).
+3. Copy the **Database URL** — looks like `libsql://mok-xxxx.turso.io`.
+4. Create an **auth token** for that database and copy it.
 
----
-
-## Step 3: Deploy Backend (Node.js API)
-
-1. Click **New +** → **Web Service**
-
-2. **Connect your repository**:
-   - Select your GitHub account
-   - Choose the `men-of-kenya` repository
-
-3. **Configure the service**:
-   - **Name**: `mok-api`
-   - **Environment**: `Node`
-   - **Build Command**: `cd server && npm install`
-   - **Start Command**: `cd server && node src/index.js`
-   - **Instance Type**: `Free`
-
-4. **Environment Variables** (click "Add Environment Variable"):
-   ```
-   NODE_ENV=production
-   MOK_DB=data/mok.db
-   JWT_SECRET=your-secret-key-change-this-in-production
-   EMAIL_PROVIDER=brevo
-   EMAIL_FROM=Men of Kenya <adminmok@gmail.com>
-   BREVO_API_KEY=xkeysib... (your Brevo API key)
-   ```
-
-5. Click **Create Web Service**
-
-6. Wait 2-3 minutes for build to complete. You'll see a URL like:
-   `https://mok-api.onrender.com`
+You now have two values:
+- `TURSO_DATABASE_URL` = `libsql://...`
+- `TURSO_AUTH_TOKEN` = `eyJ...`
 
 ---
 
-## Step 4: Deploy Frontend (Static Site)
+## Step 2 — Backend service (Render)
 
-1. Click **New +** → **Static Site**
+Already deployed. Add the two Turso variables:
 
-2. **Connect your repository**:
-   - Same GitHub repo
+**Render → men-of-kenya → Environment → Add Environment Variable**
 
-3. **Configure**:
-   - **Name**: `mok-frontend`
-   - **Build Command**: `cd client && npm install && npm run build`
-   - **Publish Directory**: `client/dist`
-   - **Instance Type**: `Free`
+```
+TURSO_DATABASE_URL=libsql://your-db.turso.io
+TURSO_AUTH_TOKEN=eyJ...
+```
 
-4. **Environment Variables**:
-   ```
-   VITE_API_URL=https://mok-api.onrender.com/api
-   ```
+Full list of backend env vars:
 
-5. **Add a redirect rule** (Settings → Headers):
-   - Path: `/api/*`
-   - Header: `Rewrite`
-   - Value: `/api/$1`
+```
+MOK_JWT_SECRET=<a long random string>
+EMAIL_PROVIDER=brevo
+EMAIL_FROM=Men of Kenya <adminmok@gmail.com>
+BREVO_API_KEY=xkeysib-...
+TURSO_DATABASE_URL=libsql://...
+TURSO_AUTH_TOKEN=eyJ...
+```
 
-6. Click **Create Static Site**
+Service settings:
+- **Root Directory**: `server`
+- **Build Command**: `npm install`
+- **Start Command**: `node src/index.js`
+- **Instance Type**: Free
 
-7. Wait 1-2 minutes. You'll get a URL like:
-   `https://mok-frontend.onrender.com`
-
----
-
-## Step 5: Update Frontend to Use Production API
-
-The client currently proxies `/api` to `localhost:4000`. For production:
-
-1. Edit `client/src/api.js`:
-   ```js
-   const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api';
-   
-   async function request(path, { method = 'GET', body, auth = true } = {}) {
-     const url = API_BASE + path;
-     // ... rest of the function, use `url` instead of `/api${path}`
-   }
-   ```
-
-2. Rebuild and redeploy the static site.
+After saving, Render redeploys. Check the log for:
+`[db] connected to Turso: libsql://...`
+and `/api/health` should show `"database":"turso"`.
 
 ---
 
-## Step 6: Test the Deployment
+## Step 3 — Frontend service (Render)
 
-1. Visit `https://mok-frontend.onrender.com`
-2. Try signing up with a test email
-3. Check that you receive the verification email from Brevo
-4. Complete signup and verify the feed loads
+Static Site settings:
+- **Root Directory**: `client`
+- **Build Command**: `npm install && npm run build`
+- **Publish Directory**: `dist`
+- **Environment**: `VITE_API_URL=https://men-of-kenya.onrender.com/api`
 
----
-
-## Step 7: (Optional) Custom Domain
-
-1. Buy a domain (e.g., `menofkenya.co.ke` ~KES 1,500/year)
-2. In Render: **Settings** → **Custom Domain** → Add your domain
-3. Update your domain's DNS records (Render provides the CNAME)
-4. Wait 1-24 hours for DNS propagation
+> If the build fails with "Empty build command" or "Publish directory dist does not exist",
+> the Build Command is blank — set it to `npm install && npm run build`.
 
 ---
 
-## Troubleshooting
+## Step 4 — Brevo sender
 
-### "Service crashed after 15 seconds"
-- Check logs: **View Logs** tab
-- Common issue: Missing environment variables
-- Fix: Add all required vars in **Environment** tab
+1. https://app.brevo.com/senders/list → **Add a sender** (`adminmok@gmail.com`) → verify via the email Brevo sends you.
+2. https://app.brevo.com/security/authorised_ips → make sure **API keys** is **Deactivated** (so Render's IP is not blocked).
 
-### Frontend can't reach API
-- Check `VITE_API_URL` is set correctly
-- Verify CORS is enabled on backend (it is by default in your code)
+---
 
-### Emails not sending
-- Verify `BREVO_API_KEY` is correct
-- Check Brevo dashboard for sent emails
-- In dev mode (no key), codes are logged to console
+## Step 5 — Test
+
+1. Open the frontend URL → register with a real email.
+2. The code should arrive within seconds (check Spam/Promotions too).
+3. Complete signup, post something, open the admin panel.
 
 ---
 
 ## Costs
 
-**Free forever** on Render's free tier:
-- Backend: 750 hours/month (enough for 24/7 uptime)
-- Frontend: Unlimited
+- Render backend: free (750 hrs/month; sleeps after 15 min idle → first request slow)
+- Render frontend: free
+- Turso: free tier (500 databases, 9 GB, plenty for launch)
 - Brevo: 300 emails/day free
-
-If you exceed 750 hours, the service spins down until next month.
-
----
-
-## Next Steps After Deployment
-
-1. **Seed initial data** (circles, guidelines) via the admin panel
-2. **Create admin account** directly in the database or via signup + promote in admin panel
-3. **Set up monitoring** (UptimeRobot free tier pings your site)
-4. **Add WhatsApp channel** later (as discussed)
+- Domain (optional): `menofkenya.co.ke` ~KES 1,500/year
 
 ---
 
-## Backup Your Database
+## Troubleshooting
 
-SQLite is a single file. To backup:
+- **Data disappears after deploy** → `TURSO_DATABASE_URL` not set (or wrong).
+- **"code sent" but no email** → Brevo sender not validated, or IP restriction still on.
+- **Frontend shows API errors** → backend asleep (wait ~50s) or `VITE_API_URL` wrong.
+- **"Cannot read properties of null (reading 'devCode')"** → backend was unreachable; retry.
 
-```bash
-# On Render (via SSH or admin panel export)
-wget https://mok-api.onrender.com/api/admin/backup
-```
+---
 
-Add a backup endpoint in your admin routes if needed.
+## Keeping it awake (optional, free)
+
+Use https://uptimerobot.com to ping `https://men-of-kenya.onrender.com/api/health`
+every 5 minutes — keeps the free backend warm.

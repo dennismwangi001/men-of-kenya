@@ -459,6 +459,18 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 .rules-yes h2 { color: var(--brand); }
 .rules-no h2 { color: var(--danger); }
 
+/* ---------------- Legal pages (Privacy / Terms) ---------------- */
+.legal-page { max-width: 800px; margin: 0 auto; padding: 30px 18px 60px; }
+.legal-body { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-sm); color: var(--ink-2); }
+.legal-body h2 { font-size: 17px; color: var(--ink); margin: 22px 0 8px; }
+.legal-body p { margin: 0 0 10px; }
+.legal-body ul { margin: 8px 0 12px; padding-left: 20px; }
+.legal-body li { margin: 6px 0; }
+.legal-body a { color: var(--brand); font-weight: 600; }
+.legal-nav { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 22px; }
+.legal-nav a { color: var(--muted); font-size: 14px; }
+.legal-nav a:hover { color: var(--brand); }
+
 /* ---------------- Modal ---------------- */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(12,18,24,.5); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 60; }
 .modal { background: var(--surface); border-radius: var(--radius-lg); width: 100%; max-width: 440px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: var(--shadow-lg); animation: pop .18s ease; }

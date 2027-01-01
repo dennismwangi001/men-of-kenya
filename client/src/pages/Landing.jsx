@@ -124,6 +124,8 @@ export default function Landing() {
         </p>
         <nav className="footer-links">
           <Link to="/guidelines">Community rules</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/terms">Terms</Link>
           <Link to="/login">Sign in</Link>
           <Link to="/register">Join</Link>
           <a href="mailto:adminmok@gmail.com">Contact us</a>

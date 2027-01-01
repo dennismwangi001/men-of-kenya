@@ -251,7 +251,7 @@ export default function Register() {
         </form>
 
         <p className="auth-alt">Already a member? <Link to="/login">Sign in</Link></p>
-        <p className="form-note">By joining you agree to our <Link to="/guidelines">community rules</Link>.</p>
+        <p className="form-note">By joining you agree to our <Link to="/guidelines">community rules</Link>, <Link to="/privacy">Privacy Policy</Link> and <Link to="/terms">Terms</Link>.</p>
       </div>
     </div>
   )

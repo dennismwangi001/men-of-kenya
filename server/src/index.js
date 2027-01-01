@@ -6,7 +6,7 @@ const express = require('express');
 const cors = require('cors');
 
 const { attachUser } = require('./auth');
-const { db } = require('./db');
+const { db, usingTurso: dbUsingTurso } = require('./db');
 const { router: authRoutes } = require('./routes/auth');
 const { router: postRoutes } = require('./routes/posts');
 const { router: groupRoutes } = require('./routes/groups');
@@ -31,7 +31,8 @@ app.get('/api/health', (_req, res) =>
   res.json({
     ok: true,
     service: 'Men of Kenya API',
-    email: emailConfigured() ? 'configured' : 'dev'
+    email: emailConfigured() ? 'configured' : 'dev',
+    database: dbUsingTurso ? 'turso' : 'local'
   })
 );
 
