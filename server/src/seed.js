@@ -80,14 +80,29 @@ function seed() {
     ['Men in Tech Kenya', 'Developers, designers and digital hustlers nationwide.', 'National', 'Technology', 'all', 18, 3],
     ['Men Recovering Together', 'A private, judgement-free circle for men in recovery.', 'National', 'Wellness', 'adult', 18, 8],
     ['Farmers\u2019 Cooperative Circle', 'Agribusiness, land and markets for men in farming.', 'Nakuru', 'Farming', 'all', 18, 4],
-    ['Mombasa Hikers & Outdoor', 'Hikes, fishing and outdoor meetups on the coast.', 'Mombasa', 'Recreation', 'all', 18, 6]
+    ['Mombasa Hikers & Outdoor', 'Hikes, fishing and outdoor meetups on the coast.', 'Mombasa', 'Recreation', 'all', 18, 6],
+    ['Chama & Sacco Circle', 'Savings, table banking and investment groups for men building wealth together.', 'National', 'Money', 'all', 18, 3],
+    ['Boda Boda & Transport Hustlers', 'Riders, matatu and taxi operators sharing routes, safety and income tips.', 'National', 'Transport', 'all', 18, 6],
+    ['Fundis & Contractors Circle', 'Masons, electricians, plumbers and contractors \u2014 tenders, rates and jobs.', 'National', 'Construction', 'all', 18, 5],
+    ['Job Hunters & Interview Prep', 'CVs, interviews and referrals for young men entering the job market.', 'National', 'Career', 'young', 18, 7],
+    ['Debt & Loan Stress Circle', 'Private help for men dealing with loans, CRB and money pressure.', 'National', 'Money', 'all', 18, 4],
+    ['Betting & Gambling Recovery', 'A judgement-free circle for men cutting down or quitting betting.', 'National', 'Recovery', 'all', 18, 8],
+    ['Grief & Loss Circle', 'Men supporting each other through the loss of loved ones.', 'National', 'Wellness', 'all', 18, 8],
+    ['Single Fathers Circle', 'Fathers raising children alone \u2014 practical and emotional support.', 'National', 'Fatherhood', 'all', 18, 4],
+    ['Young Fathers Under 30', 'Young dads balancing work, school and family.', 'National', 'Fatherhood', 'young', 18, 3],
+    ['Men of Faith Fellowship', 'Brothers growing in faith, prayer and purpose together.', 'National', 'Faith', 'all', 18, 2],
+    ['Diaspora Men', 'Kenyans abroad \u2014 connecting, investing back home and staying rooted.', 'National', 'Diaspora', 'all', 18, 3],
+    ['Football & Rugby Fans', 'Harambee Stars, Shujaa and weekend match talk.', 'National', 'Sports', 'all', 18, 5]
   ];
   for (const g of groups) insertGroup.run(++gidSeq, ...g);
 
   const joinGroup = db.prepare('INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)');
   const memberships = [
     [1, 3], [1, 7], [2, 7], [2, 4], [3, 6], [3, 3], [4, 5], [5, 3], [5, 7],
-    [6, 8], [7, 4], [8, 6], [8, 5]
+    [6, 8], [7, 4], [8, 6], [8, 5],
+    [9, 3], [9, 7], [10, 6], [10, 5], [11, 5], [11, 3], [12, 7], [12, 3],
+    [13, 4], [13, 7], [14, 8], [14, 4], [15, 8], [15, 3], [16, 4], [16, 7],
+    [17, 3], [17, 7], [18, 2], [18, 8], [19, 3], [19, 6], [20, 5], [20, 6]
   ];
   for (const m of memberships) joinGroup.run(...m);
 
