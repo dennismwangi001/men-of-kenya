@@ -332,6 +332,27 @@ function seed() {
     oppInterest.run(oid, ids[2]);
   });
 
+  /* ----------------------------------------------------------------------
+   * Pinned welcome / launch post — the very first thing a new member sees.
+   * The copy reads like the social launch ad; the image is the landing-page
+   * screenshot shipped at client/public/landing.png. Inserted last so it gets
+   * the highest id and therefore sits at the top of the feed.
+   * -------------------------------------------------------------------- */
+  const WELCOME_TEXT =
+    'Karibu, brother. Welcome to Men of Kenya.\n\n' +
+    'We built a quiet place for Kenyan men. No noise. No judging. Just brothers talking about real things \u2014 money, work, fatherhood, faith, and the days that feel heavy.\n\n' +
+    'Here you can:\n' +
+    '\u2022 Join your county and find brothers nearby\n' +
+    '\u2022 Find your circle \u2014 business, fitness, recovery, fatherhood, faith and more\n' +
+    '\u2022 Meet up in person, and find mentorship or work\n' +
+    '\u2022 Talk in real time in your county and area chats\n\n' +
+    'You are not meant to carry it alone. Say what you have been holding in.\n\n' +
+    'Strictly 18+. Be kind, keep it real. Karibu.';
+  db.prepare(`
+    INSERT INTO posts (id, user_id, group_id, content, category, is_anonymous, image_url)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(++pidSeq, 1, null, WELCOME_TEXT, 'Announcement', 0, '/landing.png');
+
   const stats = {
     users: db.prepare('SELECT COUNT(*) AS n FROM users').get().n,
     groups: db.prepare('SELECT COUNT(*) AS n FROM groups').get().n,
