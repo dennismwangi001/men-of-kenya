@@ -42,8 +42,8 @@ function seed() {
   const hash = (p) => bcrypt.hashSync(p, 10);
 
   const insertUser = db.prepare(`
-    INSERT INTO users (full_name, email, password_hash, county, age_group, interests, bio, avatar_color, role, is_founding)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+    INSERT INTO users (id, full_name, email, password_hash, county, age_group, interests, bio, avatar_color, role, is_founding)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
 
   const people = [
@@ -64,11 +64,13 @@ function seed() {
     ['Peter Kamau', 'peter@example.com', hash('Member@1234'), 'Nairobi', 'adult',
       JSON.stringify(['Wellness', 'Leadership']), 'Recovering and rebuilding, one day at a time.', '#334155', 'member']
   ];
-  for (const p of people) insertUser.run(...p);
+  let uidSeq = 0;
+  for (const p of people) insertUser.run(++uidSeq, ...p);
 
+  let gidSeq = 0;
   const insertGroup = db.prepare(`
-    INSERT INTO groups (name, description, county, interest, audience, min_age, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO groups (id, name, description, county, interest, audience, min_age, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const groups = [
     ['Nairobi Young Professionals', 'Young working men in Nairobi building careers and businesses.', 'Nairobi', 'Business', 'young', 18, 3],
@@ -80,7 +82,7 @@ function seed() {
     ['Farmers\u2019 Cooperative Circle', 'Agribusiness, land and markets for men in farming.', 'Nakuru', 'Farming', 'all', 18, 4],
     ['Mombasa Hikers & Outdoor', 'Hikes, fishing and outdoor meetups on the coast.', 'Mombasa', 'Recreation', 'all', 18, 6]
   ];
-  for (const g of groups) insertGroup.run(...g);
+  for (const g of groups) insertGroup.run(++gidSeq, ...g);
 
   const joinGroup = db.prepare('INSERT OR IGNORE INTO group_members (group_id, user_id) VALUES (?, ?)');
   const memberships = [
@@ -89,9 +91,10 @@ function seed() {
   ];
   for (const m of memberships) joinGroup.run(...m);
 
+  let pidSeq = 0;
   const insertPost = db.prepare(`
-    INSERT INTO posts (user_id, group_id, content, category, is_anonymous)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO posts (id, user_id, group_id, content, category, is_anonymous)
+    VALUES (?, ?, ?, ?, ?, ?)
   `);
   const posts = [
     [3, 1, 'Just closed my first client for my delivery business. Two years of grinding. If you are starting out, keep going \u2014 the first yes changes everything.', 'Business', 0],
@@ -104,7 +107,7 @@ function seed() {
     [7, 5, 'Got my first internship after 40 rejections. To young men out there: rejection is redirection. Sharpen your skills and keep applying.', 'Career', 0],
     [8, null, 'Struggling with grief after losing my dad. Some days I cannot talk to family. This space helps me feel less alone.', 'Wellness', 1]
   ];
-  for (const p of posts) insertPost.run(...p);
+  for (const p of posts) insertPost.run(++pidSeq, ...p);
 
   const insertComment = db.prepare('INSERT INTO comments (post_id, user_id, content, is_anonymous) VALUES (?, ?, ?, ?)');
   const comments = [
@@ -125,9 +128,10 @@ function seed() {
   ];
   for (const l of likes) like.run(...l);
 
+  let eidSeq = 0;
   const insertEvent = db.prepare(`
-    INSERT INTO events (title, description, county, location, starts_at, max_attendees, cost, created_by)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO events (id, title, description, county, location, starts_at, max_attendees, cost, created_by)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const events = [
     ['Nairobi Business Networking Brunch', 'Meet fellow founders, share opportunities and find collaborators.', 'Nairobi', 'Kilimani Community Hall', '2027-01-17T10:00', 40, 'KES 500', 3],
@@ -136,7 +140,7 @@ function seed() {
     ['Mombasa Coastal Hike', 'Beginner-friendly hike with a safety briefing. No alcohol.', 'Mombasa', 'Haller Park Gate', '2027-02-01T07:00', 35, 'KES 300', 6],
     ['Men\u2019s Wellness Circle (Online)', 'A moderated online circle on stress, loss and resilience.', 'National', 'Online', '2027-01-15T19:00', 50, 'Free', 2]
   ];
-  for (const e of events) insertEvent.run(...e);
+  for (const e of events) insertEvent.run(++eidSeq, ...e);
 
   const attend = db.prepare('INSERT OR IGNORE INTO event_attendees (event_id, user_id) VALUES (?, ?)');
   for (const a of [[1, 7], [1, 3], [2, 3], [2, 4], [3, 4], [4, 7], [5, 8]]) attend.run(...a);
@@ -165,8 +169,8 @@ function seed() {
    * -------------------------------------------------------------------- */
   const demoHash = hash('Demo@1234');
   const insertDemoUser = db.prepare(`
-    INSERT INTO users (full_name, email, password_hash, county, age_group, interests, bio, avatar_color, is_demo)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+    INSERT INTO users (id, full_name, email, password_hash, county, age_group, interests, bio, avatar_color, is_demo)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `);
 
   const rnd = mulberry32(20261230);
@@ -222,6 +226,7 @@ function seed() {
       while (usedEmails.has(email)) email = `${slug(first)}.${slug(last)}${n++}@demo.mok`;
       usedEmails.add(email);
       const info = insertDemoUser.run(
+        ++uidSeq,
         `${first} ${last}`, email, demoHash, county, ageCycle[k],
         JSON.stringify(sample(INTEREST_POOL, 2)), pick(BIOS), COLORS_D[(ci + k) % COLORS_D.length]
       );
@@ -230,6 +235,7 @@ function seed() {
     memberIds.set(county, ids);
 
     const g = insertGroup.run(
+      ++gidSeq,
       `${county} Men\u2019s Circle`,
       `Men from ${county} meeting to talk honestly, support each other and build together.`,
       county, CIRCLE_INTEREST[ci % CIRCLE_INTEREST.length], 'all', 18, ids[0]
@@ -238,7 +244,7 @@ function seed() {
     for (const uid of ids) joinGroup.run(gid, uid);
 
     const [cat, make] = POST_TEMPLATES[ci % POST_TEMPLATES.length];
-    const pid = Number(insertPost.run(ids[1], gid, make(county), cat, 0).lastInsertRowid);
+    const pid = Number(insertPost.run(++pidSeq, ids[1], gid, make(county), cat, 0).lastInsertRowid);
     like.run(pid, ids[0], 'strength');
     like.run(pid, ids[2], 'respect');
   });
@@ -255,7 +261,7 @@ function seed() {
     if (!ids.length) return;
     const [title, desc, location] = EVENT_TEMPLATES[i % EVENT_TEMPLATES.length](county);
     const day = String(8 + i).padStart(2, '0');
-    const eid = Number(insertEvent.run(title, desc, county, location, `2027-03-${day}T09:00`, 30, i % 3 === 0 ? 'KES 300' : 'Free', ids[0]).lastInsertRowid);
+    const eid = Number(insertEvent.run(++eidSeq, title, desc, county, location, `2027-03-${day}T09:00`, 30, i % 3 === 0 ? 'KES 300' : 'Free', ids[0]).lastInsertRowid);
     attend.run(eid, ids[1]);
   });
 
@@ -322,7 +328,7 @@ function seed() {
   console.log('Seed complete.');
   console.log(`  Members: ${stats.users}  \u00b7  Circles: ${stats.groups}  \u00b7  Posts: ${stats.posts}  \u00b7  Meetups: ${stats.events}  \u00b7  Opportunities: ${stats.opportunities}`);
   console.log('  Admin:     adminmok@gmail.com / dennis001$');
-  console.log('  Moderator: mod@menofkenya.co.ke / Mod@1234');
+  console.log('  Moderator: moderamok@gmail.com / modmok001$');
   console.log('  Member:    brian@example.com / Member@1234');
   if (NO_DEMO) {
     console.log('  Clean launch mode (--no-demo): no demo placeholder profiles were created.');
