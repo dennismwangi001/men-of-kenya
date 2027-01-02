@@ -39,12 +39,17 @@ const STATUS_LABELS = {
   'Cancelled': { label: 'CANC', class: 'status-canc' },
 }
 
+const today = new Date().toISOString().split('T')[0]
+const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0]
+const in3days = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0]
+const in7days = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0]
+
 export default function Football() {
   const navigate = useNavigate()
   const [fixtures, setFixtures] = useState([])
   const [leagues, setLeagues] = useState([])
   const [selectedLeague, setSelectedLeague] = useState(null)
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0])
+  const [selectedDate, setSelectedDate] = useState(today)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [showSearch, setShowSearch] = useState(false)
@@ -163,6 +168,12 @@ export default function Football() {
 
       <div className="football-toolbar">
         <div className="toolbar-left">
+          <div className="date-presets">
+            <button className={selectedDate === today ? 'active' : ''} onClick={() => setSelectedDate(today)}>Today</button>
+            <button className={selectedDate === tomorrow ? 'active' : ''} onClick={() => setSelectedDate(tomorrow)}>Tomorrow</button>
+            <button className={selectedDate === in3days ? 'active' : ''} onClick={() => setSelectedDate(in3days)}>+3 Days</button>
+            <button className={selectedDate === in7days ? 'active' : ''} onClick={() => setSelectedDate(in7days)}>+7 Days</button>
+          </div>
           <div className="date-picker">
             <IconCalendar width={18} height={18} />
             <input

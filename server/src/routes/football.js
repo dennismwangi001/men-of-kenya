@@ -224,28 +224,26 @@ router.get('/search', async (req, res) => {
 // GET /api/football/leagues
 router.get('/leagues', async (req, res) => {
   try {
-    const data = await smartRequest('/leagues');
-    // Normalize: { response: { leagues: [{ id, name, shortName, countryId, color, imageVersion }] } }
-    const leagues = data.response?.leagues || [];
-    // Filter to popular major leagues for dropdown
-    const popularIds = [7, 35, 17, 11, 39, 140, 78, 61, 135, 345, 94, 88, 203, 218, 253, 144];
-    const filtered = leagues.filter(l => popularIds.includes(l.id) || popularIds.includes(l.leagueId));
+    // Smart API uses /football-popular-leagues (not /leagues)
+    const data = await smartRequest('/football-popular-leagues');
+    // Normalize: { response: { popular: [{ id, name, localizedName, countryid }] } }
+    const leagues = data.response?.popular || [];
     res.json({
-      response: (filtered.length ? filtered : leagues.slice(0, 30)).map(l => ({
+      response: leagues.map(l => ({
         league: { 
           id: l.id, 
-          name: l.name, 
-          shortName: l.shortName, 
+          name: l.localizedName || l.name, 
+          shortName: l.name, 
           type: 'League', 
-          logo: l.imageVersion ? `https://images.sofascore.com/api/v1/league/image/${l.imageVersion}` : null,
-          color: l.color,
+          logo: null, // No imageVersion in this API
+          color: null,
         },
         country: { 
-          name: null, // would need country lookup
+          name: null, // would need country lookup from countryid
           code: null, 
           flag: null 
         },
-        seasons: l.currentSeasonNum ? [{ year: l.currentSeasonNum, current: true }] : [],
+        seasons: [{ year: new Date().getFullYear(), current: true }],
       })),
     });
   } catch (e) {
