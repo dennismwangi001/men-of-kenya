@@ -14,6 +14,30 @@ if (!RAPIDAPI_KEY) {
 // In-memory cache for leagues (refreshed on each fixtures request if stale)
 let leaguesCache = null;
 let leaguesCacheTime = 0;
+
+// Fixtures cache (date-based)
+let fixturesCache = new Map(); // key: dateStr, value: { data, timestamp }
+const FIXTURES_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+// General cache helper
+function getCached(cacheMap, key, ttl) {
+  const entry = cacheMap.get(key);
+  if (entry && Date.now() - entry.timestamp < ttl) {
+    console.log(`[football] Cache hit: ${key}`);
+    return entry.data;
+  }
+  return null;
+}
+
+function setCached(cacheMap, key, data) {
+  cacheMap.set(key, { data, timestamp: Date.now() });
+  // Prevent memory leak: limit cache size
+  if (cacheMap.size > 50) {
+    const firstKey = cacheMap.keys().next().value;
+    cacheMap.delete(firstKey);
+  }
+}
+
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 async function smartRequest(endpoint, params = {}) {
@@ -100,6 +124,58 @@ function statusShort(status) {
   return map[status] || status.substring(0, 2).toUpperCase();
 }
 
+// Helper to extract team name/logo from various possible field names
+function getTeamInfo(team) {
+  if (!team) return { id: null, name: 'Unknown', logo: null };
+  const name = team.name || team.teamName || team.displayName || team.shortName || team.title || 'Unknown';
+  const logo = team.logo || team.image || team.logoUrl || team.badge || team.crest || null;
+  return { id: team.id, name, logo };
+}
+
+// Normalize a single match object
+function normalizeMatch(m, leaguesLookup) {
+  const leagueInfo = leaguesLookup[m.leagueId] || {};
+  return {
+    fixture: {
+      id: m.id,
+      referee: null,
+      timezone: 'Africa/Nairobi',
+      date: m.time,
+      timestamp: m.timeTS ? Math.floor(m.timeTS / 1000) : null,
+      periods: { first: null, second: null },
+      venue: null,
+      status: {
+        long: m.status,
+        short: statusShort(m.status),
+        elapsed: null,
+      },
+    },
+    league: {
+      id: m.leagueId,
+      name: leagueInfo.name || `League ${m.leagueId}`,
+      country: leagueInfo.country,
+      logo: leagueInfo.logo,
+      flag: leagueInfo.flag,
+      season: new Date(m.time).getFullYear(),
+      round: m.tournamentStage,
+    },
+    teams: {
+      home: getTeamInfo(m.home),
+      away: getTeamInfo(m.away),
+    },
+    goals: {
+      home: m.home?.score ?? null,
+      away: m.away?.score ?? null,
+    },
+    score: {
+      halftime: null,
+      fulltime: { home: m.home?.score ?? null, away: m.away?.score ?? null },
+      extratime: null,
+      penalty: null,
+    },
+  };
+}
+
 // GET /api/football/fixtures?date=2025-01-15&league=39&live=true
 router.get('/fixtures', async (req, res) => {
   try {
@@ -107,6 +183,23 @@ router.get('/fixtures', async (req, res) => {
     // Smart API uses date format YYYYMMDD for football-get-matches-by-date
     const dateStr = date ? date.replace(/-/g, '') : new Date().toISOString().split('T')[0].replace(/-/g, '');
     
+    // Check cache first
+    const cached = getCached(fixturesCache, dateStr, FIXTURES_CACHE_TTL);
+    if (cached) {
+      let matches = cached.response?.matches || [];
+      if (league) {
+        matches = matches.filter(m => m.leagueId == league);
+      }
+      return res.json({
+        get: 'fixtures',
+        parameters: { date, league, live, timezone },
+        errors: [],
+        results: matches.length,
+        paging: { current: 1, total: 1 },
+        response: matches.map(m => normalizeMatch(m, leaguesLookup)),
+      });
+    }
+
     const [data, leaguesLookup] = await Promise.all([
       smartRequest('/football-get-matches-by-date', { date: dateStr }),
       getLeaguesLookup(),
@@ -114,6 +207,9 @@ router.get('/fixtures', async (req, res) => {
 
     let matches = data.response?.matches || [];
     
+    // Cache the raw response
+    setCached(fixturesCache, dateStr, data);
+
     // Filter by league if provided
     if (league) {
       matches = matches.filter(m => m.leagueId == league);
@@ -126,48 +222,7 @@ router.get('/fixtures', async (req, res) => {
       errors: [],
       results: matches.length,
       paging: { current: 1, total: 1 },
-      response: matches.map(m => {
-        const leagueInfo = leaguesLookup[m.leagueId] || {};
-        return {
-          fixture: {
-            id: m.id,
-            referee: null,
-            timezone: timezone || 'Africa/Nairobi',
-            date: m.time,
-            timestamp: m.timeTS ? Math.floor(m.timeTS / 1000) : null,
-            periods: { first: null, second: null },
-            venue: null,
-            status: {
-              long: m.status,
-              short: statusShort(m.status),
-              elapsed: null,
-            },
-          },
-          league: {
-            id: m.leagueId,
-            name: leagueInfo.name || `League ${m.leagueId}`,
-            country: leagueInfo.country,
-            logo: leagueInfo.logo,
-            flag: leagueInfo.flag,
-            season: new Date(m.time).getFullYear(),
-            round: m.tournamentStage,
-          },
-          teams: {
-            home: { id: m.home?.id, name: m.home?.name, logo: m.home?.logo || null },
-            away: { id: m.away?.id, name: m.away?.name, logo: m.away?.logo || null },
-          },
-          goals: {
-            home: m.home?.score ?? null,
-            away: m.away?.score ?? null,
-          },
-          score: {
-            halftime: null,
-            fulltime: { home: m.home?.score ?? null, away: m.away?.score ?? null },
-            extratime: null,
-            penalty: null,
-          },
-        };
-      }),
+      response: matches.map(m => normalizeMatch(m, leaguesLookup)),
     };
     res.json(normalized);
   } catch (e) {
@@ -223,8 +278,8 @@ router.get('/fixtures/:id', async (req, res) => {
           round: fixtureData.tournamentStage,
         },
         teams: {
-          home: { id: fixtureData.home?.id, name: fixtureData.home?.name, logo: fixtureData.home?.logo || null },
-          away: { id: fixtureData.away?.id, name: fixtureData.away?.name, logo: fixtureData.away?.logo || null },
+          home: getTeamInfo(fixtureData.home),
+          away: getTeamInfo(fixtureData.away),
         },
         goals: {
           home: fixtureData.home?.score ?? null,
