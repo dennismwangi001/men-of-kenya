@@ -268,8 +268,74 @@ function migrate() {
   }
 }
 
+// Phase 3: Prediction League + Announcements
+// These are additive — run once, migrations handle existing DBs.
+
+function migratePhase3() {
+  // Prediction League tables
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS prediction_league (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      prediction_id INTEGER NOT NULL,
+      fixture_id    INTEGER NOT NULL,
+      home_score    INTEGER NOT NULL DEFAULT 0,
+      away_score    INTEGER NOT NULL DEFAULT 0,
+      points_earned INTEGER NOT NULL DEFAULT 0,
+      created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_predleague_user ON prediction_league(user_id);
+    CREATE INDEX IF NOT EXISTS idx_predleague_fixture ON prediction_league(fixture_id);
+  `);
+
+  // Prediction submissions
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS prediction_submissions (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      fixture_id   INTEGER NOT NULL,
+      home_score   INTEGER NOT NULL DEFAULT 0,
+      away_score   INTEGER NOT NULL DEFAULT 0,
+      predicted_at TEXT    NOT NULL DEFAULT (datetime('now')),
+      status       TEXT    NOT NULL DEFAULT 'pending', -- pending | correct | incorrect
+      UNIQUE(user_id, fixture_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_predsub_user ON prediction_submissions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_predsub_fixture ON prediction_submissions(fixture_id);
+  `);
+
+  // Announcements sub-circle
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS announcements (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      group_id     INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+      posted_by    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title        TEXT    NOT NULL,
+      content      TEXT    NOT NULL,
+      is_pinned    INTEGER NOT NULL DEFAULT 0,      -- pinned to top of Football circle
+      created_at   TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_announcements_group ON announcements(group_id, is_pinned DESC);
+    CREATE INDEX IF NOT EXISTS idx_announcements_created ON announcements(created_at DESC);
+  `);
+
+  // Wednesday Wisdom prompts (AI-generated)
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS wisdom_prompts (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      prompt      TEXT    NOT NULL,
+      day_of_week INTEGER NOT NULL,      -- 0=Sun, 1=Mon, ..., 6=Sat
+      is_active   INTEGER NOT NULL DEFAULT 1,
+      generated_by INTEGER REFERENCES users(id),
+      created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_wisdom_day ON wisdom_prompts(day_of_week, is_active);
+  `);
+}
+
 try {
   migrate();
+  migratePhase3();
 } catch (err) {
   const msg = String((err && err.message) || err);
   if (TURSO_URL && /jwt|base64|auth|token|unauthor|401|403/i.test(msg)) {
