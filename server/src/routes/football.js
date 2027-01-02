@@ -196,22 +196,22 @@ router.get('/search', async (req, res) => {
   try {
     const { q } = req.query;
     if (!q || q.length < 2) return res.json({ response: [] });
-    // Try teams search endpoint
-    const data = await smartRequest('/teams', { search: q });
-    // Normalize based on expected response
-    const teams = data.response?.teams || data.data || data.teams || [];
+    // Teams search endpoint - need correct path from user
+    const data = await smartRequest('/teams/search', { q }); // TODO: confirm exact endpoint
+    // Normalize based on expected response: { response: { suggestions: [{ id, name }] } }
+    const suggestions = data.response?.suggestions || [];
     const normalized = {
-      response: teams.map(t => ({
+      response: suggestions.map(t => ({
         team: {
           id: t.id,
           name: t.name,
-          code: t.code || null,
-          country: t.country || null,
-          founded: t.founded || null,
-          national: t.national || false,
-          logo: t.logo || t.image || null,
+          code: null,
+          country: null,
+          founded: null,
+          national: false,
+          logo: null,
         },
-        venue: t.venue ? { id: t.venue.id, name: t.venue.name, city: t.venue.city, capacity: t.venue.capacity } : null,
+        venue: null,
       })),
     };
     res.json(normalized);
@@ -224,16 +224,28 @@ router.get('/search', async (req, res) => {
 // GET /api/football/leagues
 router.get('/leagues', async (req, res) => {
   try {
-    const data = await smartRequest('/football-popular-leagues');
-    // Normalize based on expected response
-    const leagues = data.response?.leagues || data.data || data.leagues || [];
-    const popularIds = [39, 140, 78, 61, 135, 345, 94, 88, 203, 218, 253, 144];
+    const data = await smartRequest('/leagues');
+    // Normalize: { response: { leagues: [{ id, name, shortName, countryId, color, imageVersion }] } }
+    const leagues = data.response?.leagues || [];
+    // Filter to popular major leagues for dropdown
+    const popularIds = [7, 35, 17, 11, 39, 140, 78, 61, 135, 345, 94, 88, 203, 218, 253, 144];
     const filtered = leagues.filter(l => popularIds.includes(l.id) || popularIds.includes(l.leagueId));
     res.json({
-      response: (filtered.length ? filtered : leagues).map(l => ({
-        league: { id: l.id || l.leagueId, name: l.name, type: l.type, logo: l.logo },
-        country: { name: l.country, code: l.countryCode || l.country_code, flag: l.flag },
-        seasons: l.seasons?.map(s => ({ year: s.year, start: s.start, end: s.end, current: s.current })) || [],
+      response: (filtered.length ? filtered : leagues.slice(0, 30)).map(l => ({
+        league: { 
+          id: l.id, 
+          name: l.name, 
+          shortName: l.shortName, 
+          type: 'League', 
+          logo: l.imageVersion ? `https://images.sofascore.com/api/v1/league/image/${l.imageVersion}` : null,
+          color: l.color,
+        },
+        country: { 
+          name: null, // would need country lookup
+          code: null, 
+          flag: null 
+        },
+        seasons: l.currentSeasonNum ? [{ year: l.currentSeasonNum, current: true }] : [],
       })),
     });
   } catch (e) {
