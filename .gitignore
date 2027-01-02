@@ -2,5 +2,11 @@ node_modules/
 dist/
 server/data/*.db
 server/data/*.db-journal
+
+# Environment variables and secrets
 .env
+.env.*
+!.env.example
+
+# System files
 .DS_Store
