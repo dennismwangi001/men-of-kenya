@@ -262,38 +262,41 @@ export default function Football() {
 function FixtureCard({ fixture, formatTime, formatDate, getStatusInfo, onClick }) {
   const { home, away, goals, fixture: fix, league } = fixture
   const status = getStatusInfo(fixture)
-  const isLive = ['1H', 'HT', '2H', 'ET', 'BT', 'P'].includes(fix.status.short)
-  const isFinished = ['Finished', 'FT', 'AET', 'PEN'].includes(fix.status.short) || fix.status.short === 'Finished'
+  const isLive = ['1H', 'HT', '2H', 'ET', 'BT', 'P'].includes(fix?.status?.short)
+  const isFinished = ['Finished', 'FT', 'AET', 'PEN'].includes(fix?.status?.short) || fix?.status?.short === 'Finished'
 
-  const getLogo = (team) => team?.logo || `https://via.placeholder.com/30/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '').slice(0, 2).toUpperCase())}`
+  const getLogo = (team) => team?.logo || `https://via.placeholder.com/30/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '??').slice(0, 2).toUpperCase())}`
+  const getName = (team) => team?.name || 'Unknown'
+  const homeTeam = home || { name: 'Home', logo: null }
+  const awayTeam = away || { name: 'Away', logo: null }
 
   return (
     <article className={`fixture-card ${isLive ? 'live' : ''} ${isFinished ? 'finished' : ''}`} onClick={onClick}>
       <div className="fixture-top">
         <div className="league-info">
-          <span className="league-flag">{LEAGUE_FLAGS[league.id] || '🏳️'}</span>
-          <span className="league-name">{league.name}</span>
-          {league.season && <span className="league-season">{league.season}</span>}
+          <span className="league-flag">{LEAGUE_FLAGS[league?.id] || '🏳️'}</span>
+          <span className="league-name">{league?.name || 'Unknown League'}</span>
+          {league?.season && <span className="league-season">{league.season}</span>}
         </div>
-        <div className="fixture-status {status.class}">
-          {status.label}
-          {status.elapsed && <span className="elapsed">{status.elapsed}'</span>}
+        <div className="fixture-status {status?.class || 'unknown'}">
+          {status?.label || 'Unknown'}
+          {status?.elapsed && <span className="elapsed">{status.elapsed}'</span>}
         </div>
       </div>
       <div className="fixture-teams">
         <div className="team home">
-          <img src={getLogo(home)} alt={home.name} />
-          <span className="team-name">{home.name}</span>
-          {goals.home !== null && <span className="score">{goals.home}</span>}
+          <img src={getLogo(homeTeam)} alt={getName(homeTeam)} />
+          <span className="team-name">{getName(homeTeam)}</span>
+          {goals?.home !== null && <span className="score">{goals.home}</span>}
         </div>
         <div className="vs-divider">
           <IconClock width={14} height={14} />
-          <span>{isLive || isFinished ? (status.elapsed ? `${status.elapsed}'` : 'LIVE') : formatTime(fix.date)}</span>
+          <span>{isLive || isFinished ? (status?.elapsed ? `${status.elapsed}'` : 'LIVE') : formatTime?.(fix?.date)}</span>
         </div>
         <div className="team away">
-          {goals.away !== null && <span className="score">{goals.away}</span>}
-          <span className="team-name">{away.name}</span>
-          <img src={getLogo(away)} alt={away.name} />
+          {goals?.away !== null && <span className="score">{goals.away}</span>}
+          <span className="team-name">{getName(awayTeam)}</span>
+          <img src={getLogo(awayTeam)} alt={getName(awayTeam)} />
         </div>
       </div>
       {!isLive && !isFinished && (
@@ -341,29 +344,35 @@ function MatchDetailView({ match, onClose }) {
   ]
 
   const formatDate = (utcDate) => new Date(utcDate).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Nairobi' })
-  const getLogo = (team) => team?.logo || `https://via.placeholder.com/50/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '').slice(0, 2).toUpperCase())}`
+  const getLogo = (team) => team?.logo || `https://via.placeholder.com/50/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '??').slice(0, 2).toUpperCase())}`
+  const getName = (team) => team?.name || 'Unknown'
+  const homeTeam = fixture?.teams?.home || { name: 'Home', logo: null }
+  const awayTeam = fixture?.teams?.away || { name: 'Away', logo: null }
+  const goals = fixture?.goals || { home: null, away: null }
+  const league = fixture?.league || { name: 'Unknown League', season: '' }
+  const fix = fixture?.fixture || { date: null, venue: {}, status: { short: '', long: 'Unknown' } }
 
   return (
     <div className="match-detail">
       <header className="detail-header">
         <div className="detail-teams">
           <div className="team">
-            <img src={getLogo(fixture.teams.home)} alt={fixture.teams.home.name} width={50} height={50} />
-            <span>{fixture.teams.home.name}</span>
+            <img src={getLogo(homeTeam)} alt={getName(homeTeam)} width={50} height={50} />
+            <span>{getName(homeTeam)}</span>
           </div>
           <div className="score-large">
-            {fixture.goals.home !== null ? `${fixture.goals.home} - ${fixture.goals.away}` : 'vs'}
+            {goals.home !== null ? `${goals.home} - ${goals.away}` : 'vs'}
           </div>
           <div className="team">
-            <span>{fixture.teams.away.name}</span>
-            <img src={getLogo(fixture.teams.away)} alt={fixture.teams.away.name} width={50} height={50} />
+            <span>{getName(awayTeam)}</span>
+            <img src={getLogo(awayTeam)} alt={getName(awayTeam)} width={50} height={50} />
           </div>
         </div>
         <div className="detail-meta">
-          <span>{fixture.league.name} • {fixture.league.season}</span>
-          <span>{formatDate(fixture.fixture.date)}</span>
-          {fixture.fixture.venue?.name && <span>{fixture.fixture.venue.name}, {fixture.fixture.venue.city}</span>}
-          <span className={`status-badge ${fixture.fixture.status.short.replace(/^\d/, '_$&')}`}>{fixture.fixture.status.long}</span>
+          <span>{league.name} • {league.season}</span>
+          <span>{fix.date ? formatDate(fix.date) : 'TBA'}</span>
+          {fix.venue?.name && <span>{fix.venue.name}, {fix.venue.city}</span>}
+          <span className={`status-badge ${fix.status?.short?.replace(/^\d/, '_$&') || 'unknown'}`}>{fix.status?.long || 'Unknown'}</span>
         </div>
       </header>
 
