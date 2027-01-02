@@ -3,11 +3,9 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../auth'
 import { api } from '../api'
 import { Avatar } from '../ui'
-import {
-  IconHome, IconUsers, IconCircles, IconCalendar, IconShield, IconUser,
+import { IconHome, IconUsers, IconCircles, IconCalendar, IconShield, IconUser,
   IconSearch, IconLogout, IconMenu, IconClose, IconBriefcase, IconBell, IconChat,
-  IconFire, IconSoccer
-} from '../Icons'
+  IconFire, IconSoccer, IconArrowRight } from '../Icons'
 
 const NAV = [
   { to: '/feed', label: 'Home', Icon: IconHome },
@@ -20,6 +18,56 @@ const NAV = [
   { to: '/support', label: 'Support', Icon: IconShield },
   { to: '/profile', label: 'Profile', Icon: IconUser }
 ]
+
+function NotifList({ onClose }) {
+  const [notifications, setNotifications] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      try {
+        const data = await api.notifications()
+        if (active) setNotifications(data.notifications || [])
+      } catch (e) {
+        console.error(e)
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    load()
+    return () => { active = false }
+  }, [])
+
+  const handleClick = async (n) => {
+    if (!n.read) {
+      try {
+        await api.markNotificationsRead()
+      } catch {}
+    }
+    onClose?.()
+    if (n.targetType === 'post') {
+      // Could navigate to post
+    } else if (n.targetType === 'event') {
+      // Could navigate to event
+    }
+  }
+
+  if (loading) return <p className="muted">Loading…</p>
+  if (!notifications.length) return <p className="muted">No notifications yet</p>
+
+  return (
+    <ul>
+      {notifications.slice(0, 20).map(n => (
+        <li key={n.id} className={n.read ? '' : 'unread'} onClick={() => handleClick(n)}>
+          <span className="notif-text">{n.text}</span>
+          <span className="notif-time">{new Date(n.createdAt).toLocaleString('en-KE', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</span>
+          <IconArrowRight width={16} height={16} />
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 function Logo() {
   return (
@@ -119,7 +167,7 @@ export default function Layout() {
               <button className="link-btn small" onClick={async () => { await api.markNotificationsRead(); setUnread(0); }}>Mark all read</button>
             </div>
             <div className="notif-list">
-              <p className="muted">Loading…</p>
+              <NotifList onClose={() => setNotifOpen(false)} />
             </div>
           </div>
         </div>
