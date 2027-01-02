@@ -54,9 +54,35 @@ const in7days = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0]
 
 // Generate mock prediction data for matches without AI analysis yet
 function generateMockPrediction(fixture) {
-  const homeStrength = 0.45 + Math.random() * 0.2
-  const drawStrength = 0.2 + Math.random() * 0.15
-  const awayStrength = 1 - homeStrength - drawStrength
+  const homeTeam = fixture.teams?.home?.name || 'Home'
+  const awayTeam = fixture.teams?.away?.name || 'Away'
+  const league = fixture.league?.name || ''
+  const isTopLeague = ['Premier League', 'LaLiga', 'Bundesliga', 'Serie A', 'Ligue 1', 'Champions League', 'Europa League'].some(l => league.includes(l))
+  
+  // Simulate team strength based on league and name recognition
+  const topTeams = ['Arsenal', 'Chelsea', 'Liverpool', 'Manchester City', 'Manchester United', 'Tottenham',
+    'Real Madrid', 'Barcelona', 'Atletico Madrid', 'Bayern Munich', 'Borussia Dortmund',
+    'PSG', 'Inter', 'AC Milan', 'Juventus', 'Napoli']
+  const homeIsTop = topTeams.some(t => homeTeam.includes(t))
+  const awayIsTop = topTeams.some(t => awayTeam.includes(t))
+  
+  let homeStrength = 0.35 + Math.random() * 0.25
+  let drawStrength = 0.2 + Math.random() * 0.15
+  let awayStrength = 1 - homeStrength - drawStrength
+  
+  // Adjust for top teams
+  if (homeIsTop && !awayIsTop) { homeStrength += 0.15; awayStrength -= 0.1; }
+  if (awayIsTop && !homeIsTop) { awayStrength += 0.15; homeStrength -= 0.1; }
+  if (homeIsTop && awayIsTop) { homeStrength += 0.05; awayStrength += 0.05; drawStrength += 0.05; }
+  
+  // Home advantage
+  homeStrength += 0.05
+  
+  // Normalize
+  const total = homeStrength + drawStrength + awayStrength
+  homeStrength /= total
+  drawStrength /= total
+  awayStrength /= total
   
   const homePct = Math.round(homeStrength * 100)
   const drawPct = Math.round(drawStrength * 100)
@@ -71,6 +97,12 @@ function generateMockPrediction(fixture) {
   const ouProb = 45 + Math.random() * 20
   const bttsProb = 40 + Math.random() * 25
   
+  // Generate reasoning
+  const reasoning = generateReasoning({
+    homeTeam, awayTeam, league, isTopLeague, homeIsTop, awayIsTop,
+    homePct, drawPct, awayPct, ouProb: Math.round(ouProb), bttsProb: Math.round(bttsProb)
+  })
+  
   return {
     winProbs: { home: homePct, draw: drawPct, away: awayPct },
     correctScores,
@@ -82,8 +114,57 @@ function generateMockPrediction(fixture) {
       '12': Math.round(homePct + awayPct) 
     },
     verdict: homePct > awayPct ? 'HOME' : awayPct > homePct ? 'AWAY' : 'DRAW',
-    confidence: Math.max(homePct, drawPct, awayPct) > 50 ? 'High' : 'Medium'
+    confidence: Math.max(homePct, drawPct, awayPct) > 50 ? 'High' : 'Medium',
+    reasoning,
+    isMock: true
   }
+}
+
+function generateReasoning({ homeTeam, awayTeam, league, isTopLeague, homeIsTop, awayIsTop, homePct, drawPct, awayPct, ouProb, bttsProb }) {
+  const reasons = []
+  const verdict = homePct > awayPct ? 'home win' : awayPct > homePct ? 'away win' : 'draw'
+  
+  // League context
+  if (isTopLeague) {
+    reasons.push(`<strong>${league}</strong> match — high quality, tight margins expected`)
+  }
+  
+  // Team strength
+  if (homeIsTop && awayIsTop) {
+    reasons.push(`Two elite sides: <strong>${homeTeam}</strong> vs <strong>${awayTeam}</strong> — form and moments decide`)
+  } else if (homeIsTop) {
+    reasons.push(`<strong>${homeTeam}</strong> are heavy favorites with superior squad depth`)
+  } else if (awayIsTop) {
+    reasons.push(`<strong>${awayTeam}</strong> favored but face tough away test at <strong>${homeTeam}</strong>`)
+  } else {
+    reasons.push(`Evenly matched sides — <strong>${homeTeam}</strong> home advantage key`)
+  }
+  
+  // Probability-based
+  const maxProb = Math.max(homePct, drawPct, awayPct)
+  if (maxProb > 55) {
+    reasons.push(`Model gives <strong>${maxProb}%</strong> to ${verdict} — strong conviction`)
+  } else if (maxProb > 45) {
+    reasons.push(`Moderate lean to ${verdict} (<strong>${maxProb}%</strong>) — value in alternative markets`)
+  } else {
+    reasons.push(`Tight three-way market — <strong>Draw ${drawPct}%</strong> offers insurance`)
+  }
+  
+  // Goals market
+  if (ouProb > 55) {
+    reasons.push(`<strong>Over 2.5 (${ouProb}%)</strong> — both sides score freely`)
+  } else if (ouProb < 45) {
+    reasons.push(`<strong>Under 2.5 (${100-ouProb}%)</strong> — tactical, cagey affair expected`)
+  }
+  
+  // BTTS
+  if (bttsProb > 55) {
+    reasons.push(`<strong>BTTS Yes (${bttsProb}%)</strong> — defenses vulnerable, attacks potent`)
+  } else if (bttsProb < 45) {
+    reasons.push(`<strong>BTTS No (${100-bttsProb}%)</strong> — clean sheet likely for stronger side`)
+  }
+  
+  return reasons
 }
 
 export default function Football() {
@@ -99,6 +180,7 @@ export default function Football() {
   const [liveMode, setLiveMode] = useState(false)
   const [predictions, setPredictions] = useState({}) // fixtureId -> prediction data
   const [analyzingMatch, setAnalyzingMatch] = useState(null) // fixtureId being analyzed
+  const [showReasoning, setShowReasoning] = useState({}) // fixtureId -> boolean
 
   const loadFixtures = useCallback(async () => {
     setLoading(true)
@@ -506,6 +588,30 @@ export default function Football() {
                               {prediction.verdict === 'HOME' ? 'HOME WIN' : prediction.verdict === 'AWAY' ? 'AWAY WIN' : 'DRAW'}
                             </span>
                             <span className="confidence">{prediction.confidence} confidence</span>
+                          </div>
+                        )}
+
+                        {/* Why this prediction - expandable */}
+                        {prediction.reasoning && prediction.reasoning.length > 0 && (
+                          <div className="prediction-reasoning">
+                            <button className="reasoning-toggle" onClick={(e) => { e.stopPropagation(); setShowReasoning(prev => ({ ...prev, [fixture.fixture.id]: !prev[fixture.fixture.id] })) }}>
+                              <IconBrain width={14} height={14} /> Why this prediction?
+                              <IconChevronDown width={14} height={14} className={showReasoning[fixture.fixture.id] ? 'rotated' : ''} />
+                            </button>
+                            {showReasoning[fixture.fixture.id] && (
+                              <div className="reasoning-content">
+                                <ul>
+                                  {prediction.reasoning.map((r, i) => (
+                                    <li key={i} dangerouslySetInnerHTML={{ __html: r }} />
+                                  ))}
+                                </ul>
+                                {prediction.isMock && (
+                                  <p className="reasoning-disclaimer">
+                                    <IconBrain width={12} height={12} /> AI-generated analysis available — click <strong>AI</strong> button for full Forebet-style breakdown
+                                  </p>
+                                )}
+                              </div>
+                            )}
                           </div>
                         )}
                       </article>

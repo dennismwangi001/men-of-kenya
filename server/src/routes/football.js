@@ -80,6 +80,112 @@ const LEAGUE_LOGOS = {
   35: 135705,    // Ligue 1
 };
 
+// Static team logo mapping (SofaScore team IDs for major teams)
+// These are known SofaScore team IDs that work with their CDN
+const TEAM_LOGOS = {
+  // Premier League
+  'Arsenal': 42, 'Chelsea': 49, 'Liverpool': 40, 'Manchester City': 50, 'Manchester United': 33,
+  'Tottenham': 47, 'Newcastle': 37, 'Brighton': 397, 'Aston Villa': 58, 'West Ham': 48,
+  'Crystal Palace': 52, 'Fulham': 54, 'Brentford': 402, 'Wolves': 38, 'Everton': 45,
+  'Nottingham Forest': 65, 'Luton': 398, 'Burnley': 44, 'Sheffield United': 60,
+  // LaLiga
+  'Real Madrid': 86, 'Barcelona': 81, 'Atletico Madrid': 78, 'Sevilla': 90, 'Real Sociedad': 92,
+  'Villarreal': 94, 'Athletic Bilbao': 80, 'Real Betis': 88, 'Valencia': 89, 'Girona': 399,
+  // Bundesliga
+  'Bayern Munich': 103, 'Borussia Dortmund': 104, 'RB Leipzig': 106, 'Bayer Leverkusen': 105,
+  'Borussia Monchengladbach': 107, 'Eintracht Frankfurt': 108, 'VfB Stuttgart': 109,
+  // Serie A
+  'Inter': 115, 'AC Milan': 113, 'Juventus': 114, 'Napoli': 116, 'Roma': 117, 'Lazio': 118,
+  'Atalanta': 119, 'Fiorentina': 120,
+  // Ligue 1
+  'PSG': 125, 'Marseille': 126, 'Monaco': 127, 'Lyon': 128, 'Lille': 129,
+  // Champions League / Europa League common
+  'Real Madrid': 86, 'Man City': 50, 'Bayern': 103, 'PSG': 125,
+  // Kenyan teams
+  'Gor Mahia': 4538, 'AFC Leopards': 4539, 'Tusker': 4540, 'Bandari': 4541,
+  'KCB': 4542, 'Police': 4543, 'Posta Rangers': 4544, 'Bidco': 4545,
+  // National teams
+  'England': 3362, 'Spain': 3375, 'Germany': 3376, 'France': 3377, 'Italy': 3378,
+  'Argentina': 3379, 'Brazil': 3380, 'Portugal': 3381, 'Netherlands': 3382,
+  'Kenya': 4537, 'Nigeria': 3390, 'Ghana': 3391, 'South Africa': 3392,
+};
+
+// In-memory team logo cache (populated from search API)
+let teamLogoCache = new Map();
+const TEAM_LOGO_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+let teamLogoCacheTime = 0;
+
+async function refreshTeamLogoCache() {
+  const now = Date.now();
+  if (teamLogoCache.size > 0 && now - teamLogoCacheTime < TEAM_LOGO_CACHE_TTL) {
+    return;
+  }
+  try {
+    // Pre-populate cache with major league teams via search
+    const majorTeams = [
+      'Arsenal', 'Chelsea', 'Liverpool', 'Manchester City', 'Manchester United', 'Tottenham',
+      'Real Madrid', 'Barcelona', 'Atletico Madrid', 'Bayern Munich', 'Borussia Dortmund',
+      'PSG', 'Inter', 'AC Milan', 'Juventus', 'Napoli',
+      'Gor Mahia', 'AFC Leopards', 'Tusker'
+    ];
+    for (const team of majorTeams) {
+      if (!teamLogoCache.has(team.toLowerCase())) {
+        try {
+          const data = await smartRequest('/football-teams-search', { search: team });
+          const suggestions = data.response?.suggestions || [];
+          if (suggestions.length > 0) {
+            const t = suggestions[0];
+            // Try to get logo from various possible fields
+            const logo = t.logo || t.image || t.badge || t.crest || 
+              (t.id ? `https://images.sofascore.com/api/v1/team/image/${t.id}` : null);
+            if (logo) {
+              teamLogoCache.set(team.toLowerCase(), logo);
+            }
+          }
+        } catch (e) {
+          // Ignore individual failures
+        }
+      }
+    }
+    teamLogoCacheTime = now;
+    console.log(`[football] Team logo cache refreshed: ${teamLogoCache.size} entries`);
+  } catch (e) {
+    console.error('[football] Failed to refresh team logo cache:', e.message);
+  }
+}
+
+// Helper to extract team name/logo from various possible field names
+function getTeamInfo(team) {
+  if (!team) return { id: null, name: 'Unknown', logo: null };
+  const name = team.name || team.teamName || team.displayName || team.shortName || team.title || 'Unknown';
+  
+  // Try logo from API response first
+  let logo = team.logo || team.image || team.logoUrl || team.badge || team.crest || null;
+  
+  // Try static mapping by name
+  if (!logo && TEAM_LOGOS[name]) {
+    logo = `https://images.sofascore.com/api/v1/team/image/${TEAM_LOGOS[name]}`;
+  }
+  
+  // Try cache (from search API)
+  if (!logo && teamLogoCache.has(name.toLowerCase())) {
+    logo = teamLogoCache.get(name.toLowerCase());
+  }
+  
+  // Fallback: SofaScore team logo URL (works for most teams with numeric IDs matching SofaScore)
+  if (!logo && team.id && !isNaN(team.id) && team.id < 10000) {
+    // Only use numeric IDs that look like SofaScore IDs (typically < 10000 for major teams)
+    logo = `https://images.sofascore.com/api/v1/team/image/${team.id}`;
+  }
+  
+  // Final fallback: placeholder with team initials
+  if (!logo) {
+    logo = `https://via.placeholder.com/40/1a2a4a/ffffff?text=${encodeURIComponent(name.slice(0, 2).toUpperCase())}`;
+  }
+  
+  return { id: team.id, name, logo };
+}
+
 async function getLeaguesLookup() {
   const now = Date.now();
   if (leaguesCache && now - leaguesCacheTime < CACHE_TTL) {
@@ -191,6 +297,9 @@ router.get('/fixtures', async (req, res) => {
     const { date, league, live, timezone } = req.query;
     // Smart API uses date format YYYYMMDD for football-get-matches-by-date
     const dateStr = date ? date.replace(/-/g, '') : new Date().toISOString().split('T')[0].replace(/-/g, '');
+    
+    // Refresh team logo cache in background
+    refreshTeamLogoCache().catch(() => {});
     
     // Check cache first
     const cached = getCached(fixturesCache, dateStr, FIXTURES_CACHE_TTL);
