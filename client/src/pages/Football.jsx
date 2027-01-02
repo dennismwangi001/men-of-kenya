@@ -265,6 +265,8 @@ function FixtureCard({ fixture, formatTime, formatDate, getStatusInfo, onClick }
   const isLive = ['1H', 'HT', '2H', 'ET', 'BT', 'P'].includes(fix.status.short)
   const isFinished = ['Finished', 'FT', 'AET', 'PEN'].includes(fix.status.short) || fix.status.short === 'Finished'
 
+  const getLogo = (team) => team?.logo || `https://via.placeholder.com/30/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '').slice(0, 2).toUpperCase())}`
+
   return (
     <article className={`fixture-card ${isLive ? 'live' : ''} ${isFinished ? 'finished' : ''}`} onClick={onClick}>
       <div className="fixture-top">
@@ -280,7 +282,7 @@ function FixtureCard({ fixture, formatTime, formatDate, getStatusInfo, onClick }
       </div>
       <div className="fixture-teams">
         <div className="team home">
-          <img src={home.logo} alt={home.name} />
+          <img src={getLogo(home)} alt={home.name} />
           <span className="team-name">{home.name}</span>
           {goals.home !== null && <span className="score">{goals.home}</span>}
         </div>
@@ -291,7 +293,7 @@ function FixtureCard({ fixture, formatTime, formatDate, getStatusInfo, onClick }
         <div className="team away">
           {goals.away !== null && <span className="score">{goals.away}</span>}
           <span className="team-name">{away.name}</span>
-          <img src={away.logo} alt={away.name} />
+          <img src={getLogo(away)} alt={away.name} />
         </div>
       </div>
       {!isLive && !isFinished && (
@@ -339,13 +341,14 @@ function MatchDetailView({ match, onClose }) {
   ]
 
   const formatDate = (utcDate) => new Date(utcDate).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Nairobi' })
+  const getLogo = (team) => team?.logo || `https://via.placeholder.com/50/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '').slice(0, 2).toUpperCase())}`
 
   return (
     <div className="match-detail">
       <header className="detail-header">
         <div className="detail-teams">
           <div className="team">
-            <img src={fixture.teams.home.logo} alt={fixture.teams.home.name} width={50} height={50} />
+            <img src={getLogo(fixture.teams.home)} alt={fixture.teams.home.name} width={50} height={50} />
             <span>{fixture.teams.home.name}</span>
           </div>
           <div className="score-large">
@@ -353,7 +356,7 @@ function MatchDetailView({ match, onClose }) {
           </div>
           <div className="team">
             <span>{fixture.teams.away.name}</span>
-            <img src={fixture.teams.away.logo} alt={fixture.teams.away.name} width={50} height={50} />
+            <img src={getLogo(fixture.teams.away)} alt={fixture.teams.away.name} width={50} height={50} />
           </div>
         </div>
         <div className="detail-meta">
