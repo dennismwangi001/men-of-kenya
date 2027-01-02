@@ -33,60 +33,65 @@ async function smartRequest(endpoint, params = {}) {
 // GET /api/football/fixtures?date=2025-01-15&league=39&live=true
 router.get('/fixtures', async (req, res) => {
   try {
-    const { date, league, season, live, team, timezone } = req.query;
-    // Smart API uses 'date' (YYYY-MM-DD), 'league_id', 'timezone'
-    const data = await smartRequest('/fixtures', {
-      date,
-      league_id: league,
-      season,
-      live: live === 'true' ? 'true' : undefined,
-      team_id: team,
-      timezone: timezone || 'Africa/Nairobi',
+    const { date, league, live, timezone } = req.query;
+    // Smart API uses date format YYYYMMDD for football-get-matches-by-date
+    const dateStr = date ? date.replace(/-/g, '') : new Date().toISOString().split('T')[0].replace(/-/g, '');
+    
+    const data = await smartRequest('/football-get-matches-by-date', {
+      date: dateStr,
     });
+
+    let matches = data.response?.matches || [];
+    
+    // Filter by league if provided
+    if (league) {
+      matches = matches.filter(m => m.leagueId == league);
+    }
+
     // Normalize to API-Football-like structure for client compatibility
     const normalized = {
       get: 'fixtures',
-      parameters: { date, league, season, live, team, timezone },
+      parameters: { date, league, live, timezone },
       errors: [],
-      results: data.data?.length || 0,
+      results: matches.length,
       paging: { current: 1, total: 1 },
-      response: (data.data || []).map(f => ({
+      response: matches.map(m => ({
         fixture: {
-          id: f.id,
-          referee: f.referee,
-          timezone: f.timezone,
-          date: f.date,
-          timestamp: f.timestamp,
-          periods: { first: f.periods?.first, second: f.periods?.second },
-          venue: f.venue ? { id: f.venue.id, name: f.venue.name, city: f.venue.city } : null,
+          id: m.id,
+          referee: null,
+          timezone: timezone || 'Africa/Nairobi',
+          date: m.time,
+          timestamp: m.timeTS ? Math.floor(m.timeTS / 1000) : null,
+          periods: { first: null, second: null },
+          venue: null,
           status: {
-            long: f.status?.long,
-            short: f.status?.short,
-            elapsed: f.status?.elapsed,
+            long: m.status,
+            short: statusShort(m.status),
+            elapsed: null,
           },
         },
         league: {
-          id: f.league?.id,
-          name: f.league?.name,
-          country: f.league?.country,
-          logo: f.league?.logo,
-          flag: f.league?.flag,
-          season: f.league?.season,
-          round: f.league?.round,
+          id: m.leagueId,
+          name: null, // Will need league lookup
+          country: null,
+          logo: null,
+          flag: null,
+          season: new Date(m.time).getFullYear(),
+          round: m.tournamentStage,
         },
         teams: {
-          home: { id: f.teams?.home?.id, name: f.teams?.home?.name, logo: f.teams?.home?.logo },
-          away: { id: f.teams?.away?.id, name: f.teams?.away?.name, logo: f.teams?.away?.logo },
+          home: { id: m.home?.id, name: m.home?.name, logo: null },
+          away: { id: m.away?.id, name: m.away?.name, logo: null },
         },
         goals: {
-          home: f.goals?.home,
-          away: f.goals?.away,
+          home: m.home?.score ?? null,
+          away: m.away?.score ?? null,
         },
         score: {
-          halftime: f.score?.halftime,
-          fulltime: f.score?.fulltime,
-          extratime: f.score?.extratime,
-          penalty: f.score?.penalty,
+          halftime: null,
+          fulltime: { home: m.home?.score ?? null, away: m.away?.score ?? null },
+          extratime: null,
+          penalty: null,
         },
       })),
     };
@@ -97,47 +102,88 @@ router.get('/fixtures', async (req, res) => {
   }
 });
 
+function statusShort(status) {
+  const map = {
+    'Not Started': 'NS',
+    '1st Half': '1H',
+    'Half Time': 'HT',
+    '2nd Half': '2H',
+    'Ended': 'FT',
+    'Finished': 'FT',
+    'Postponed': 'PST',
+    'Cancelled': 'CANC',
+    'Suspended': 'SUSP',
+    'Interrupted': 'INT',
+    'After Penalties': 'PEN',
+  };
+  return map[status] || status.substring(0, 2).toUpperCase();
+}
+
 // GET /api/football/fixtures/:id — full match detail
 router.get('/fixtures/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    // Note: These endpoints may not exist on Smart API - returning basic fixture for now
     const [fixture, h2h, stats, odds, lineups, injuries, predictions, standings] = await Promise.allSettled([
-      smartRequest('/fixtures', { id }),
-      smartRequest('/h2h', { fixture_id: id }),
-      smartRequest('/statistics', { fixture_id: id }),
-      smartRequest('/odds', { fixture_id: id }),
-      smartRequest('/lineups', { fixture_id: id }),
-      smartRequest('/injuries', { fixture_id: id }),
-      smartRequest('/predictions', { fixture_id: id }),
-      smartRequest('/standings', { league_id: req.query.league, season: req.query.season }),
+      smartRequest('/football-get-matches-by-date', { date: new Date().toISOString().split('T')[0].replace(/-/g, '') }).then(d => d.response?.matches?.find(m => m.id == id)),
+      Promise.resolve(null), // h2h
+      Promise.resolve(null), // stats
+      Promise.resolve(null), // odds
+      Promise.resolve(null), // lineups
+      Promise.resolve(null), // injuries
+      Promise.resolve(null), // predictions
+      Promise.resolve(null), // standings
     ]);
 
-    const fixtureData = fixture.status === 'fulfilled' ? fixture.value.data?.[0] : null;
+    const fixtureData = fixture.status === 'fulfilled' ? fixture.value : null;
 
     res.json({
       fixture: fixtureData ? {
         fixture: {
           id: fixtureData.id,
-          referee: fixtureData.referee,
-          timezone: fixtureData.timezone,
-          date: fixtureData.date,
-          timestamp: fixtureData.timestamp,
-          periods: fixtureData.periods,
-          venue: fixtureData.venue,
-          status: fixtureData.status,
+          referee: null,
+          timezone: 'Africa/Nairobi',
+          date: fixtureData.time,
+          timestamp: fixtureData.timeTS ? Math.floor(fixtureData.timeTS / 1000) : null,
+          periods: { first: null, second: null },
+          venue: null,
+          status: {
+            long: fixtureData.status,
+            short: statusShort(fixtureData.status),
+            elapsed: null,
+          },
         },
-        league: fixtureData.league,
-        teams: fixtureData.teams,
-        goals: fixtureData.goals,
-        score: fixtureData.score,
+        league: {
+          id: fixtureData.leagueId,
+          name: null,
+          country: null,
+          logo: null,
+          flag: null,
+          season: new Date(fixtureData.time).getFullYear(),
+          round: fixtureData.tournamentStage,
+        },
+        teams: {
+          home: { id: fixtureData.home?.id, name: fixtureData.home?.name, logo: null },
+          away: { id: fixtureData.away?.id, name: fixtureData.away?.name, logo: null },
+        },
+        goals: {
+          home: fixtureData.home?.score ?? null,
+          away: fixtureData.away?.score ?? null,
+        },
+        score: {
+          halftime: null,
+          fulltime: { home: fixtureData.home?.score ?? null, away: fixtureData.away?.score ?? null },
+          extratime: null,
+          penalty: null,
+        },
       } : null,
-      h2h: h2h.status === 'fulfilled' ? h2h.value.data : [],
-      stats: stats.status === 'fulfilled' ? stats.value.data : [],
-      odds: odds.status === 'fulfilled' ? odds.value.data : [],
-      lineups: lineups.status === 'fulfilled' ? lineups.value.data : [],
-      injuries: injuries.status === 'fulfilled' ? injuries.value.data : [],
-      predictions: predictions.status === 'fulfilled' ? predictions.value.data : [],
-      standings: standings.status === 'fulfilled' ? standings.value.data : [],
+      h2h: [],
+      stats: [],
+      odds: [],
+      lineups: [],
+      injuries: [],
+      predictions: [],
+      standings: [],
     });
   } catch (e) {
     console.error('[football] fixture detail error:', e.message);
@@ -150,17 +196,20 @@ router.get('/search', async (req, res) => {
   try {
     const { q } = req.query;
     if (!q || q.length < 2) return res.json({ response: [] });
+    // Try teams search endpoint
     const data = await smartRequest('/teams', { search: q });
+    // Normalize based on expected response
+    const teams = data.response?.teams || data.data || data.teams || [];
     const normalized = {
-      response: (data.data || []).map(t => ({
+      response: teams.map(t => ({
         team: {
           id: t.id,
           name: t.name,
-          code: t.code,
-          country: t.country,
-          founded: t.founded,
-          national: t.national,
-          logo: t.logo,
+          code: t.code || null,
+          country: t.country || null,
+          founded: t.founded || null,
+          national: t.national || false,
+          logo: t.logo || t.image || null,
         },
         venue: t.venue ? { id: t.venue.id, name: t.venue.name, city: t.venue.city, capacity: t.venue.capacity } : null,
       })),
@@ -175,14 +224,16 @@ router.get('/search', async (req, res) => {
 // GET /api/football/leagues
 router.get('/leagues', async (req, res) => {
   try {
-    const data = await smartRequest('/leagues');
-    const popular = [39, 140, 78, 61, 135, 345, 94, 88, 203, 218, 253, 144];
-    const filtered = (data.data || []).filter(l => popular.includes(l.id));
+    const data = await smartRequest('/football-popular-leagues');
+    // Normalize based on expected response
+    const leagues = data.response?.leagues || data.data || data.leagues || [];
+    const popularIds = [39, 140, 78, 61, 135, 345, 94, 88, 203, 218, 253, 144];
+    const filtered = leagues.filter(l => popularIds.includes(l.id) || popularIds.includes(l.leagueId));
     res.json({
-      response: filtered.map(l => ({
-        league: { id: l.id, name: l.name, type: l.type, logo: l.logo },
-        country: { name: l.country, code: l.country_code, flag: l.flag },
-        seasons: l.seasons?.map(s => ({ year: s.year, start: s.start, end: s.end, current: s.current })),
+      response: (filtered.length ? filtered : leagues).map(l => ({
+        league: { id: l.id || l.leagueId, name: l.name, type: l.type, logo: l.logo },
+        country: { name: l.country, code: l.countryCode || l.country_code, flag: l.flag },
+        seasons: l.seasons?.map(s => ({ year: s.year, start: s.start, end: s.end, current: s.current })) || [],
       })),
     });
   } catch (e) {
@@ -198,9 +249,9 @@ router.get('/standings', async (req, res) => {
     if (!league) return res.status(400).json({ error: 'league required' });
     const data = await smartRequest('/standings', { league_id: league, season: season || new Date().getFullYear() });
     res.json({
-      response: (data.data || []).map(s => ({
-        league: { id: s.league_id, name: s.league_name, country: s.country, logo: s.logo, flag: s.flag, season: s.season },
-        standings: s.standings?.map(st => ({
+      response: (data.response?.standings || data.data || []).map(s => ({
+        league: { id: s.league_id || s.leagueId, name: s.league_name, country: s.country, logo: s.logo, flag: s.flag, season: s.season },
+        standings: (s.standings || []).map(st => ({
           rank: st.rank,
           team: { id: st.team_id, name: st.team_name, logo: st.team_logo },
           points: st.points,
@@ -228,7 +279,7 @@ router.get('/topscorers', async (req, res) => {
     if (!league) return res.status(400).json({ error: 'league required' });
     const data = await smartRequest('/topscorers', { league_id: league, season: season || new Date().getFullYear() });
     res.json({
-      response: (data.data || []).map(p => ({
+      response: (data.response?.topscorers || data.data || []).map(p => ({
         player: { id: p.player_id, name: p.player_name, photo: p.player_photo },
         statistics: [{
           team: { id: p.team_id, name: p.team_name, logo: p.team_logo },
