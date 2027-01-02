@@ -9,7 +9,8 @@
     "seed": "npm --prefix server run seed --",
     "purge-demo": "npm --prefix server run purge-demo",
     "dev": "concurrently -n server,client -c green,cyan \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
-    "start": "npm run build && npm --prefix server start"
+    "start:local": "npm run build && npm --prefix server start",
+    "start": "npm --prefix server start"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"
