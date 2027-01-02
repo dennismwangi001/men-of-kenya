@@ -129,7 +129,9 @@ function getTeamInfo(team) {
   if (!team) return { id: null, name: 'Unknown', logo: null };
   const name = team.name || team.teamName || team.displayName || team.shortName || team.title || 'Unknown';
   const logo = team.logo || team.image || team.logoUrl || team.badge || team.crest || null;
-  return { id: team.id, name, logo };
+  // Fallback: SofaScore team logo URL (works for most teams with numeric IDs)
+  const fallbackLogo = team.id ? `https://images.sofascore.com/api/v1/team/image/${team.id}` : null;
+  return { id: team.id, name, logo: logo || fallbackLogo };
 }
 
 // Normalize a single match object
