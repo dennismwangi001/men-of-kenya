@@ -11,6 +11,11 @@ if (!RAPIDAPI_KEY) {
   console.warn('[football] RAPIDAPI_KEY not set — football endpoints will return 503');
 }
 
+// In-memory cache for leagues (refreshed on each fixtures request if stale)
+let leaguesCache = null;
+let leaguesCacheTime = 0;
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
 async function smartRequest(endpoint, params = {}) {
   if (!RAPIDAPI_KEY) throw new Error('RapidAPI not configured');
   const url = new URL(`${BASE_URL}${endpoint}`);
@@ -30,77 +35,53 @@ async function smartRequest(endpoint, params = {}) {
   return res.json();
 }
 
-// GET /api/football/fixtures?date=2025-01-15&league=39&live=true
-router.get('/fixtures', async (req, res) => {
-  try {
-    const { date, league, live, timezone } = req.query;
-    // Smart API uses date format YYYYMMDD for football-get-matches-by-date
-    const dateStr = date ? date.replace(/-/g, '') : new Date().toISOString().split('T')[0].replace(/-/g, '');
-    
-    const data = await smartRequest('/football-get-matches-by-date', {
-      date: dateStr,
-    });
+// Static logo mapping for popular leagues (using SofaScore CDN imageVersion)
+const LEAGUE_LOGOS = {
+  7: 135696,     // Premier League
+  572: 135697,   // UEFA Champions League
+  573: 135698,   // UEFA Europa League
+  11: 135699,    // LaLiga
+  8: 135700,     // FA Cup
+  17: 135701,    // Serie A
+  25: 135702,    // Bundesliga
+  9: 135703,     // EFL Cup
+  10: 135704,    // Community Shield
+  35: 135705,    // Ligue 1
+};
 
-    let matches = data.response?.matches || [];
-    
-    // Filter by league if provided
-    if (league) {
-      matches = matches.filter(m => m.leagueId == league);
-    }
-
-    // Normalize to API-Football-like structure for client compatibility
-    const normalized = {
-      get: 'fixtures',
-      parameters: { date, league, live, timezone },
-      errors: [],
-      results: matches.length,
-      paging: { current: 1, total: 1 },
-      response: matches.map(m => ({
-        fixture: {
-          id: m.id,
-          referee: null,
-          timezone: timezone || 'Africa/Nairobi',
-          date: m.time,
-          timestamp: m.timeTS ? Math.floor(m.timeTS / 1000) : null,
-          periods: { first: null, second: null },
-          venue: null,
-          status: {
-            long: m.status,
-            short: statusShort(m.status),
-            elapsed: null,
-          },
-        },
-        league: {
-          id: m.leagueId,
-          name: null, // Will need league lookup
-          country: null,
-          logo: null,
-          flag: null,
-          season: new Date(m.time).getFullYear(),
-          round: m.tournamentStage,
-        },
-        teams: {
-          home: { id: m.home?.id, name: m.home?.name, logo: null },
-          away: { id: m.away?.id, name: m.away?.name, logo: null },
-        },
-        goals: {
-          home: m.home?.score ?? null,
-          away: m.away?.score ?? null,
-        },
-        score: {
-          halftime: null,
-          fulltime: { home: m.home?.score ?? null, away: m.away?.score ?? null },
-          extratime: null,
-          penalty: null,
-        },
-      })),
-    };
-    res.json(normalized);
-  } catch (e) {
-    console.error('[football] fixtures error:', e.message);
-    res.status(503).json({ error: 'Football data unavailable', detail: e.message });
+async function getLeaguesLookup() {
+  const now = Date.now();
+  if (leaguesCache && now - leaguesCacheTime < CACHE_TTL) {
+    return leaguesCache;
   }
-});
+  try {
+    const data = await smartRequest('/football-popular-leagues');
+    const leagues = data.response?.popular || [];
+    // Build lookup: leagueId -> {name, logo, flag, country}
+    const lookup = {};
+    for (const l of leagues) {
+      // Use static imageVersion for logos, fallback to API if available
+      const imageVersion = LEAGUE_LOGOS[l.id] || l.imageVersion;
+      const logo = imageVersion 
+        ? `https://images.sofascore.com/api/v1/league/image/${imageVersion}`
+        : null;
+      lookup[l.id] = {
+        name: l.localizedName || l.name,
+        shortName: l.name,
+        logo,
+        flag: null, // Could add country flag if countryid is available
+        country: null,
+      };
+    }
+    leaguesCache = lookup;
+    leaguesCacheTime = now;
+    console.log(`[football] Cached ${Object.keys(lookup).length} leagues`);
+    return lookup;
+  } catch (e) {
+    console.error('[football] Failed to fetch leagues for lookup:', e.message);
+    return leaguesCache || {};
+  }
+}
 
 function statusShort(status) {
   const map = {
@@ -119,10 +100,88 @@ function statusShort(status) {
   return map[status] || status.substring(0, 2).toUpperCase();
 }
 
+// GET /api/football/fixtures?date=2025-01-15&league=39&live=true
+router.get('/fixtures', async (req, res) => {
+  try {
+    const { date, league, live, timezone } = req.query;
+    // Smart API uses date format YYYYMMDD for football-get-matches-by-date
+    const dateStr = date ? date.replace(/-/g, '') : new Date().toISOString().split('T')[0].replace(/-/g, '');
+    
+    const [data, leaguesLookup] = await Promise.all([
+      smartRequest('/football-get-matches-by-date', { date: dateStr }),
+      getLeaguesLookup(),
+    ]);
+
+    let matches = data.response?.matches || [];
+    
+    // Filter by league if provided
+    if (league) {
+      matches = matches.filter(m => m.leagueId == league);
+    }
+
+    // Normalize to API-Football-like structure for client compatibility
+    const normalized = {
+      get: 'fixtures',
+      parameters: { date, league, live, timezone },
+      errors: [],
+      results: matches.length,
+      paging: { current: 1, total: 1 },
+      response: matches.map(m => {
+        const leagueInfo = leaguesLookup[m.leagueId] || {};
+        return {
+          fixture: {
+            id: m.id,
+            referee: null,
+            timezone: timezone || 'Africa/Nairobi',
+            date: m.time,
+            timestamp: m.timeTS ? Math.floor(m.timeTS / 1000) : null,
+            periods: { first: null, second: null },
+            venue: null,
+            status: {
+              long: m.status,
+              short: statusShort(m.status),
+              elapsed: null,
+            },
+          },
+          league: {
+            id: m.leagueId,
+            name: leagueInfo.name || `League ${m.leagueId}`,
+            country: leagueInfo.country,
+            logo: leagueInfo.logo,
+            flag: leagueInfo.flag,
+            season: new Date(m.time).getFullYear(),
+            round: m.tournamentStage,
+          },
+          teams: {
+            home: { id: m.home?.id, name: m.home?.name, logo: m.home?.logo || null },
+            away: { id: m.away?.id, name: m.away?.name, logo: m.away?.logo || null },
+          },
+          goals: {
+            home: m.home?.score ?? null,
+            away: m.away?.score ?? null,
+          },
+          score: {
+            halftime: null,
+            fulltime: { home: m.home?.score ?? null, away: m.away?.score ?? null },
+            extratime: null,
+            penalty: null,
+          },
+        };
+      }),
+    };
+    res.json(normalized);
+  } catch (e) {
+    console.error('[football] fixtures error:', e.message);
+    res.status(503).json({ error: 'Football data unavailable', detail: e.message });
+  }
+});
+
 // GET /api/football/fixtures/:id — full match detail
 router.get('/fixtures/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const [leaguesLookup] = await Promise.all([getLeaguesLookup()]);
+    
     // Note: These endpoints may not exist on Smart API - returning basic fixture for now
     const [fixture, h2h, stats, odds, lineups, injuries, predictions, standings] = await Promise.allSettled([
       smartRequest('/football-get-matches-by-date', { date: new Date().toISOString().split('T')[0].replace(/-/g, '') }).then(d => d.response?.matches?.find(m => m.id == id)),
@@ -136,6 +195,7 @@ router.get('/fixtures/:id', async (req, res) => {
     ]);
 
     const fixtureData = fixture.status === 'fulfilled' ? fixture.value : null;
+    const leagueInfo = fixtureData ? (leaguesLookup[fixtureData.leagueId] || {}) : {};
 
     res.json({
       fixture: fixtureData ? {
@@ -155,16 +215,16 @@ router.get('/fixtures/:id', async (req, res) => {
         },
         league: {
           id: fixtureData.leagueId,
-          name: null,
-          country: null,
-          logo: null,
-          flag: null,
+          name: leagueInfo.name || `League ${fixtureData.leagueId}`,
+          country: leagueInfo.country,
+          logo: leagueInfo.logo,
+          flag: leagueInfo.flag,
           season: new Date(fixtureData.time).getFullYear(),
           round: fixtureData.tournamentStage,
         },
         teams: {
-          home: { id: fixtureData.home?.id, name: fixtureData.home?.name, logo: null },
-          away: { id: fixtureData.away?.id, name: fixtureData.away?.name, logo: null },
+          home: { id: fixtureData.home?.id, name: fixtureData.home?.name, logo: fixtureData.home?.logo || null },
+          away: { id: fixtureData.away?.id, name: fixtureData.away?.name, logo: fixtureData.away?.logo || null },
         },
         goals: {
           home: fixtureData.home?.score ?? null,
@@ -226,25 +286,31 @@ router.get('/leagues', async (req, res) => {
   try {
     // Smart API uses /football-popular-leagues (not /leagues)
     const data = await smartRequest('/football-popular-leagues');
-    // Normalize: { response: { popular: [{ id, name, localizedName, countryid }] } }
+    // Normalize: { response: { popular: [{ id, name, localizedName, countryid, imageVersion }] } }
     const leagues = data.response?.popular || [];
     res.json({
-      response: leagues.map(l => ({
-        league: { 
-          id: l.id, 
-          name: l.localizedName || l.name, 
-          shortName: l.name, 
-          type: 'League', 
-          logo: null, // No imageVersion in this API
-          color: null,
-        },
-        country: { 
-          name: null, // would need country lookup from countryid
-          code: null, 
-          flag: null 
-        },
-        seasons: [{ year: new Date().getFullYear(), current: true }],
-      })),
+      response: leagues.map(l => {
+        const imageVersion = LEAGUE_LOGOS[l.id] || l.imageVersion;
+        const logo = imageVersion 
+          ? `https://images.sofascore.com/api/v1/league/image/${imageVersion}`
+          : null;
+        return {
+          league: { 
+            id: l.id, 
+            name: l.localizedName || l.name, 
+            shortName: l.name, 
+            type: 'League', 
+            logo,
+            color: null,
+          },
+          country: { 
+            name: null, // would need country lookup from countryid
+            code: null, 
+            flag: null 
+          },
+          seasons: [{ year: new Date().getFullYear(), current: true }],
+        };
+      }),
     });
   } catch (e) {
     console.error('[football] leagues error:', e.message);
