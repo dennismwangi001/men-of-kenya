@@ -5,18 +5,16 @@ import { IconSearch, IconTrophy, IconCalendar, IconClock, IconFilter, IconChevro
 import { timeAgo } from '../ui'
 
 const LEAGUE_FLAGS = {
-  39: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', // Premier League
-  140: '🇪🇸', // La Liga
-  78: '🇩🇪', // Bundesliga
-  61: '🇫🇷', // Ligue 1
-  135: '🇮🇹', // Serie A
-  345: '🇰🇪', // KPL
-  94: '🇵🇹', // Primeira Liga
-  88: '🇳🇱', // Eredivisie
-  203: '🇧🇪', // Belgian Pro League
-  218: '🇹🇷', // Süper Lig
-  253: '🇺🇸', // MLS
-  144: '🇦🇷', // Liga Profesional
+  7: '🏴',    // Premier League
+  11: '🇪🇸',   // LaLiga
+  25: '🇩🇪',   // Bundesliga
+  35: '🇫🇷',   // Ligue 1
+  17: '🇮🇹',   // Serie A
+  572: '🇪🇺',  // UCL
+  573: '🇪🇺',  // UEL
+  8: '🏴',    // FA Cup
+  9: '🏴',    // EFL Cup
+  10: '🏴',   // Community Shield
 }
 
 const STATUS_LABELS = {
