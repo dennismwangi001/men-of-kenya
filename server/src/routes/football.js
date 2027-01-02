@@ -7,8 +7,15 @@ const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY;
 const RAPIDAPI_HOST = process.env.RAPIDAPI_HOST || 'free-api-live-football-data.p.rapidapi.com';
 const BASE_URL = `https://${RAPIDAPI_HOST}`;
 
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1';
+
 if (!RAPIDAPI_KEY) {
   console.warn('[football] RAPIDAPI_KEY not set — football endpoints will return 503');
+}
+if (!GEMINI_API_KEY) {
+  console.warn('[football] GEMINI_API_KEY not set — AI analysis will return 503');
 }
 
 // In-memory cache for leagues (refreshed on each fixtures request if stale)
@@ -429,5 +436,102 @@ router.get('/topscorers', async (req, res) => {
     res.status(503).json({ error: 'Top scorers unavailable', detail: e.message });
   }
 });
+
+// POST /api/football/analyze — AI match analysis (Forebet-style)
+router.post('/analyze', async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) {
+      return res.status(503).json({ error: 'AI analysis not configured (GEMINI_API_KEY missing)' });
+    }
+    const { fixture, h2h, stats, odds, league, teams } = req.body;
+    if (!fixture) {
+      return res.status(400).json({ error: 'fixture object required' });
+    }
+
+    // Build prompt for Forebet-style analysis
+    const prompt = buildAnalysisPrompt({ fixture, h2h, stats, odds, league, teams });
+    
+    const geminiRes = await fetch(`${GEMINI_BASE_URL}/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.3,
+          topK: 32,
+          topP: 0.95,
+          maxOutputTokens: 2048,
+        },
+      }),
+    });
+
+    if (!geminiRes.ok) {
+      const err = await geminiRes.text();
+      console.error('[football] Gemini error:', geminiRes.status, err);
+      return res.status(502).json({ error: 'AI analysis failed', detail: err });
+    }
+
+    const geminiData = await geminiRes.json();
+    const analysisText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || 'No analysis generated';
+    
+    res.json({ analysis: analysisText, model: GEMINI_MODEL });
+  } catch (e) {
+    console.error('[football] analyze error:', e.message);
+    res.status(500).json({ error: 'Analysis failed', detail: e.message });
+  }
+});
+
+function buildAnalysisPrompt({ fixture, h2h, stats, odds, league, teams }) {
+  const home = teams?.home || fixture?.teams?.home;
+  const away = teams?.away || fixture?.teams?.away;
+  const leagueName = league?.name || fixture?.league?.name;
+  const matchDate = fixture?.fixture?.date;
+  const status = fixture?.fixture?.status?.long;
+  const homeScore = fixture?.goals?.home;
+  const awayScore = fixture?.goals?.away;
+
+  return `You are a professional football analyst (like Forebet). Provide a concise, data-driven match analysis for:
+
+**Match:** ${home?.name} vs ${away?.name}
+**League:** ${leagueName}
+**Date/Time:** ${matchDate}
+**Status:** ${status} ${homeScore !== null && awayScore !== null ? `(${homeScore}-${awayScore})` : ''}
+
+**Available Data:**
+${h2h?.length ? `H2H (last ${h2h.length}): ${h2h.map(m => `${m.teams.home.name} ${m.goals.home}-${m.goals.away} ${m.teams.away.name}`).join('; ')}` : 'H2H: Not available'}
+${stats?.length ? `Stats: ${JSON.stringify(stats.slice(0, 10))}` : 'Stats: Not available'}
+${odds?.length ? `Odds (1X2): ${odds.map(o => `${o.label}: ${o.odd}`).join(', ')}` : 'Odds: Not available'}
+
+**Required Output (structured):**
+
+1. **WIN PROBABILITIES** (Poisson-style %):
+   - Home Win: XX%
+   - Draw: XX%
+   - Away Win: XX%
+
+2. **CORRECT SCORE PREDICTIONS** (top 3):
+   - X-Y (XX%)
+   - X-Y (XX%)
+   - X-Y (XX%)
+
+3. **KEY MARKETS**:
+   - Over/Under 2.5: Over XX% / Under XX%
+   - BTTS (Both Teams To Score): Yes XX% / No XX%
+   - Double Chance: 1X XX% / X2 XX% / 12 XX%
+
+4. **VALUE BETS** (if odds provided):
+   - Market: [selection] @ [odds] — Edge: [+/-X%]
+
+5. **KEY FACTORS** (3-5 bullet points):
+   - Form, injuries, H2H trend, home/away strength, motivation, etc.
+
+6. **RISK FLAGS** (red flags):
+   - Late team news, weather, referee, schedule congestion, etc.
+
+7. **VERDICT** (1-2 sentences):
+   - Recommended lean with confidence level (High/Medium/Low)
+
+Be concise. Use percentages. No fluff.`;
+}
 
 module.exports = { router };

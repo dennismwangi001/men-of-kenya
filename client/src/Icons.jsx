@@ -39,3 +39,5 @@ export const IconArrowRight = (p) => (<svg {...base} {...p}><path d="M5 12h14M12
 export const IconExternalLink = (p) => (<svg {...base} {...p}><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /><path d="M15 3h6v6" /><path d="M10 14 21 3" /></svg>)
 export const IconTrophy = (p) => (<svg {...base} {...p}><path d="M6 9h18v10H6V9z" /><path d="M12 3v6" /><path d="M8 15h8" /><path d="M10 3a3 3 0 0 1 4 0" /></svg>)
 export const IconFilter = (p) => (<svg {...base} {...p}><path d="M3 4h18M5 9h14M7 14h10M9 19h6" /></svg>)
+export const IconBrain = (p) => (<svg {...base} {...p}><path d="M12 3a6 6 0 0 0 0 12 6 6 0 0 0 0-12Z" /><path d="M12 3v18M3 12h18" /><path d="M9 9h6M9 15h6M6 9h2M16 9h2M6 15h2M16 15h2" /></svg>)
+export const IconZap = (p) => (<svg {...base} {...p}><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8Z" /></svg>)

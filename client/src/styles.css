@@ -849,6 +849,26 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 .close-btn:hover { background: var(--surface-2); }
 .detail-loading { display: flex; align-items: center; justify-content: center; padding: 60px; color: var(--muted); }
 
+/* AI Analysis Tab */
+.ai-analysis { display: flex; flex-direction: column; align-items: center; }
+.analyzing-state { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 40px; text-align: center; }
+.analyzing-state p { color: var(--ink-2); font-size: 15px; }
+.analyzing-state .hint { color: var(--muted); font-size: 13px; margin-top: -8px; }
+.analyzing-state .spin { animation: spin 1s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.analysis-ready { text-align: center; padding: 40px 20px; }
+.analysis-ready h4 { margin: 16px 0 8px; font-size: 18px; color: var(--ink); }
+.analysis-ready > p { color: var(--muted); margin-bottom: 20px; }
+.analysis-features { list-style: none; padding: 0; margin: 0 0 24px; text-align: left; max-width: 320px; }
+.analysis-features li { padding: 8px 0; padding-left: 28px; position: relative; font-size: 14px; color: var(--ink-2); border-bottom: 1px solid var(--line); }
+.analysis-features li:last-child { border-bottom: none; }
+.analysis-features li::before { content: '✓'; position: absolute; left: 0; color: var(--brand-700); font-weight: 700; }
+.analysis-result { width: 100%; }
+.analysis-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.analysis-header span { font-weight: 700; color: var(--ink); font-size: 15px; }
+.analysis-text { background: var(--surface-2); border-radius: var(--radius); padding: 20px; white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.6; color: var(--ink); max-height: 500px; overflow-y: auto; }
+.analysis-text strong { color: var(--ink); }
+
 /* ---------------- Chat ---------------- */
 .chat-page { max-width: 780px; }
 .chat-picker { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }

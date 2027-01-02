@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { IconSearch, IconTrophy, IconCalendar, IconClock, IconFilter, IconChevronDown, IconChevronUp, IconSoccer, IconArrowRight, IconExternalLink } from '../Icons'
+import { IconSearch, IconTrophy, IconCalendar, IconClock, IconFilter, IconChevronDown, IconChevronUp, IconSoccer, IconArrowRight, IconExternalLink, IconBrain, IconZap } from '../Icons'
 import { timeAgo } from '../ui'
 
 const LEAGUE_FLAGS = {
@@ -334,6 +334,9 @@ function MatchDetailView({ match, onClose }) {
   if (!fixture) return <div className="detail-loading">Loading match details...</div>
 
   const [activeTab, setActiveTab] = useState('overview')
+  const [aiAnalysis, setAiAnalysis] = useState(null)
+  const [analyzing, setAnalyzing] = useState(false)
+
   const tabs = [
     { id: 'overview', label: 'Overview', icon: <IconSoccer width={16} height={16} /> },
     { id: 'h2h', label: 'H2H', icon: <IconTrophy width={16} height={16} /> },
@@ -341,9 +344,32 @@ function MatchDetailView({ match, onClose }) {
     { id: 'odds', label: 'Odds', icon: <IconFilter width={16} height={16} /> },
     { id: 'lineups', label: 'Lineups', icon: <IconSearch width={16} height={16} /> },
     { id: 'predictions', label: 'Predictions', icon: <IconExternalLink width={16} height={16} /> },
+    { id: 'ai', label: 'AI Analysis', icon: <IconBrain width={16} height={16} /> },
   ]
 
   const formatDate = (utcDate) => new Date(utcDate).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Nairobi' })
+
+  const handleAnalyze = async () => {
+    if (analyzing) return
+    setAnalyzing(true)
+    setAiAnalysis(null)
+    try {
+      const response = await api.footballAnalyze({
+        fixture,
+        h2h,
+        stats,
+        odds,
+        league,
+        teams: fixture?.teams,
+      })
+      setAiAnalysis(response.analysis)
+    } catch (e) {
+      console.error('AI analysis failed:', e)
+      setAiAnalysis('⚠️ Analysis failed. Please try again.')
+    } finally {
+      setAnalyzing(false)
+    }
+  }
   const getLogo = (team) => team?.logo || `https://via.placeholder.com/50/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '??').slice(0, 2).toUpperCase())}`
   const getName = (team) => team?.name || 'Unknown'
   const homeTeam = fixture?.teams?.home || { name: 'Home', logo: null }
@@ -391,11 +417,22 @@ function MatchDetailView({ match, onClose }) {
         {activeTab === 'odds' && <OddsTab odds={odds} />}
         {activeTab === 'lineups' && <LineupsTab lineups={lineups} />}
         {activeTab === 'predictions' && <PredictionsTab predictions={predictions} />}
+        {activeTab === 'ai' && <AIAnalysisTab match={match} analysis={aiAnalysis} analyzing={analyzing} onAnalyze={handleAnalyze} />}
       </div>
 
       <div className="detail-actions">
         <button onClick={onClose} className="btn-secondary">Close</button>
-        <a href={`https://www.google.com/search?q=${encodeURIComponent(fixture.teams.home.name + ' vs ' + fixture.teams.away.name)}`} target="_blank" rel="noopener" className="btn-primary">
+        {activeTab === 'ai' && !aiAnalysis && !analyzing && (
+          <button onClick={handleAnalyze} className="btn-primary" disabled={analyzing}>
+            <IconBrain width={16} height={16} /> Analyze with AI
+          </button>
+        )}
+        {activeTab === 'ai' && analyzing && (
+          <button className="btn-primary" disabled>
+            <IconZap width={16} height={16} className="spin" /> Analyzing...
+          </button>
+        )}
+        <a href={`https://www.google.com/search?q=${encodeURIComponent(fixture.teams.home.name + ' vs ' + fixture.teams.away.name)}`} target="_blank" rel="noopener" className="btn-secondary">
           <IconExternalLink width={16} height={16} /> More Analysis
         </a>
       </div>
@@ -538,6 +575,51 @@ function PredictionsTab({ predictions }) {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+function AIAnalysisTab({ match, analysis, analyzing, onAnalyze }) {
+  const { fixture, h2h, stats, odds } = match
+  if (!fixture) return <div className="tab-panel empty">No match data</div>
+
+  return (
+    <div className="tab-panel ai-analysis">
+      {analyzing && (
+        <div className="analyzing-state">
+          <IconZap width={32} height={32} className="spin" style={{ color: '#f59e0b' }} />
+          <p>Analyzing match with AI...</p>
+          <p className="hint">Gemini 1.5 Flash is generating Forebet-style analysis</p>
+        </div>
+      )}
+      {!analyzing && !analysis && (
+        <div className="analysis-ready">
+          <IconBrain width={48} height={48} style={{ color: '#0f6b3f', opacity: 0.6 }} />
+          <h4>AI Match Analysis</h4>
+          <p>Get Forebet-style predictions powered by Gemini AI</p>
+          <ul className="analysis-features">
+            <li>Win/Draw/Win probabilities (Poisson-style)</li>
+            <li>Correct score predictions (top 3)</li>
+            <li>Over/Under 2.5, BTTS, Double Chance</li>
+            <li>Value bets (if odds available)</li>
+            <li>Key factors & risk flags</li>
+            <li>Final verdict with confidence</li>
+          </ul>
+          <button onClick={onAnalyze} className="btn-primary">
+            <IconBrain width={16} height={16} /> Generate Analysis
+          </button>
+        </div>
+      )}
+      {analysis && (
+        <div className="analysis-result">
+          <div className="analysis-header">
+            <IconBrain width={20} height={20} style={{ color: '#0f6b3f' }} />
+            <span>AI Analysis Complete</span>
+          </div>
+          <pre className="analysis-text">{analysis}</pre>
+          <button onClick={onAnalyze} className="btn-secondary">Regenerate</button>
+        </div>
+      )}
     </div>
   )
 }

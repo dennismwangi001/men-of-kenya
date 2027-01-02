@@ -123,4 +123,5 @@ export const api = {
   footballLeagues: () => request('/football/leagues'),
   footballStandings: (league, season) => request(`/football/standings${qs({ league, season })}`),
   footballTopScorers: (league, season) => request(`/football/topscorers${qs({ league, season })}`),
+  footballAnalyze: (payload) => request('/football/analyze', { method: 'POST', body: payload }),
 }
