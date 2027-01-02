@@ -186,6 +186,8 @@ router.get('/fixtures', async (req, res) => {
     // Check cache first
     const cached = getCached(fixturesCache, dateStr, FIXTURES_CACHE_TTL);
     if (cached) {
+      // Still need leagues lookup for normalization
+      const leaguesLookup = await getLeaguesLookup();
       let matches = cached.response?.matches || [];
       if (league) {
         matches = matches.filter(m => m.leagueId == league);
