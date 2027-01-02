@@ -5,10 +5,11 @@
   "description": "Men of Kenya (MoK) - a trusted community for Kenyan men and young men to connect, speak honestly, and build opportunity together.",
   "scripts": {
     "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix client run build",
     "seed": "npm --prefix server run seed --",
     "purge-demo": "npm --prefix server run purge-demo",
     "dev": "concurrently -n server,client -c green,cyan \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
-    "start": "npm --prefix server start"
+    "start": "npm run build && npm --prefix server start"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"
