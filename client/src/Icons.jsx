@@ -41,3 +41,6 @@ export const IconTrophy = (p) => (<svg {...base} {...p}><path d="M6 9h18v10H6V9z
 export const IconFilter = (p) => (<svg {...base} {...p}><path d="M3 4h18M5 9h14M7 14h10M9 19h6" /></svg>)
 export const IconBrain = (p) => (<svg {...base} {...p}><path d="M12 3a6 6 0 0 0 0 12 6 6 0 0 0 0-12Z" /><path d="M12 3v18M3 12h18" /><path d="M9 9h6M9 15h6M6 9h2M16 9h2M6 15h2M16 15h2" /></svg>)
 export const IconZap = (p) => (<svg {...base} {...p}><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8Z" /></svg>)
+export const IconTarget = (p) => (<svg {...base} {...p}><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></svg>)
+export const IconTrendingUp = (p) => (<svg {...base} {...p}><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z" /><path d="M21 16l-5-5-3 3-4-4" /></svg>)
+export const IconAward = (p) => (<svg {...base} {...p}><path d="M12 2l1.5 4h4.5l-3.5 3 1 4.5L12 12l-5.5 3.5 1-4.5L2 6h4.5Z" /></svg>)

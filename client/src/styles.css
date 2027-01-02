@@ -869,6 +869,216 @@ input, select, textarea { font-family: inherit; font-size: 15px; }
 .analysis-text { background: var(--surface-2); border-radius: var(--radius); padding: 20px; white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.6; color: var(--ink); max-height: 500px; overflow-y: auto; }
 .analysis-text strong { color: var(--ink); }
 
+/* ============================================================
+   NEW: Forebet-Style Predictions Dashboard
+   ============================================================ */
+
+/* Page Header */
+.football-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 0;
+  margin-bottom: 8px;
+}
+.header-left { display: flex; align-items: center; gap: 14px; }
+.header-icon {
+  width: 52px; height: 52px; border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 16px rgba(15,107,63,0.3);
+}
+.football-header h1 { font-size: 24px; font-weight: 800; color: var(--ink); margin: 0; }
+.header-subtitle { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+.header-right .circle-link {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 16px; background: var(--brand-050); color: var(--brand-700);
+  border-radius: 999px; font-weight: 700; font-size: 13.5px; border: none;
+  transition: all 0.2s;
+}
+.header-right .circle-link:hover { background: var(--brand-100); transform: translateX(2px); }
+
+/* Toolbar */
+.football-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap;
+  padding: 16px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+  margin-bottom: 20px;
+}
+.toolbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.toolbar-right { display: flex; align-items: center; }
+
+/* Date Presets */
+.date-presets { display: flex; gap: 6px; }
+.date-presets button {
+  padding: 8px 14px; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+  transition: all 0.15s;
+}
+.date-presets button:hover { border-color: var(--brand); color: var(--brand-700); }
+.date-presets button.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+/* Date Picker */
+.date-picker { position: relative; display: flex; align-items: center; }
+.date-picker input {
+  padding: 8px 14px 8px 42px; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 999px; font-size: 13px; color: var(--ink); min-width: 170px;
+}
+.date-picker IconCalendar { position: absolute; left: 14px; color: var(--muted); pointer-events: none; }
+
+/* League Filter */
+.league-filter { position: relative; }
+.league-filter select {
+  appearance: none; padding: 8px 42px 8px 14px; border: 1px solid var(--line);
+  background: var(--surface); border-radius: 999px; font-size: 13px; font-weight: 600;
+  color: var(--ink-2); min-width: 200px; cursor: pointer;
+}
+.league-filter IconChevronDown { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); }
+
+/* Live Toggle */
+.live-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.live-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.live-toggle span { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--muted); background: var(--surface); }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); transition: all 0.2s; }
+.live-toggle .live-on { border-color: var(--danger); color: var(--danger); background: var(--danger-050); }
+.live-toggle .live-on .live-dot { background: var(--danger); animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* Search Box */
+.search-box { position: relative; }
+.search-box input {
+  padding: 10px 16px 10px 44px; border: 1px solid var(--line); background: var(--surface);
+  border-radius: 999px; font-size: 13px; color: var(--ink); width: 280px;
+  transition: all 0.2s;
+}
+.search-box input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-100); }
+.search-box IconSearch { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.search-dropdown {
+  position: absolute; top: 100%; left: 0; right: 0; margin-top: 8px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow-lg); overflow: hidden; z-index: 50;
+}
+.search-result { display: flex; align-items: center; gap: 10px; padding: 10px 14px; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--line); }
+.search-result:last-child { border-bottom: none; }
+.search-result:hover { background: var(--surface-2); }
+.search-result img { border-radius: 50%; object-fit: cover; }
+.search-result span { font-weight: 600; color: var(--ink); }
+.search-result small { color: var(--muted); font-size: 11.5px; }
+
+/* Loading & Empty States */
+.football-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; gap: 16px; color: var(--muted); }
+.football-loading .spin { animation: spin 1s linear infinite; }
+.football-empty { text-align: center; padding: 60px 20px; }
+.football-empty h3 { margin: 16px 0 8px; color: var(--ink); }
+.football-empty p { color: var(--muted); margin-bottom: 20px; }
+.football-empty button { padding: 10px 20px; background: var(--brand); color: #fff; border: none; border-radius: 999px; font-weight: 700; cursor: pointer; }
+
+/* ============================================================
+   PREDICTIONS DASHBOARD
+   ============================================================ */
+.predictions-dashboard { display: flex; flex-direction: column; gap: 24px; }
+
+/* League Section */
+.league-section { animation: pageIn 0.3s ease; }
+@keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.league-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.league-badge { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.league-flag { font-size: 18px; }
+.league-season { font-size: 12px; font-weight: 500; opacity: 0.9; padding: 2px 8px; background: rgba(255,255,255,0.2); border-radius: 999px; }
+.match-count { font-size: 13px; color: var(--muted); font-weight: 500; }
+
+/* Predictions Grid */
+.predictions-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+@media (max-width: 768px) { .predictions-grid { grid-template-columns: 1fr; } }
+
+/* Prediction Card */
+.prediction-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+  overflow: hidden; transition: all 0.2s; position: relative;
+  box-shadow: var(--shadow-sm);
+}
+.prediction-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.prediction-card.live { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger), var(--shadow-md); }
+.prediction-card.finished { opacity: 0.85; }
+
+/* Card Top */
+.card-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.match-time { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.kickoff-time { font-size: 15px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.match-date { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* AI Analyze Button */
+.ai-analyze-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; background: var(--brand-050); color: var(--brand-700);
+  border: 1px solid var(--brand-100); border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; cursor: pointer;
+  transition: all 0.15s; white-space: nowrap;
+}
+.ai-analyze-btn:hover:not(:disabled) { background: var(--brand); color: #fff; border-color: var(--brand); }
+.ai-analyze-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.ai-analyze-btn .spin { animation: spin 1s linear infinite; }
+
+/* Teams Row */
+.teams-row { display: flex; align-items: center; justify-content: space-between; padding: 16px; gap: 12px; }
+.team { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.team.home { flex-direction: row; }
+.team.away { flex-direction: row-reverse; justify-content: flex-end; }
+.team-logo { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; border: 2px solid var(--line); flex-shrink: 0; }
+.team-name { font-weight: 700; font-size: 15px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team .score { font-size: 22px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* VS Divider */
+.vs-divider { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 60px; }
+.vs-divider IconClock { color: var(--muted); }
+.live-indicator { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 10.5px; font-weight: 800; color: #fff; text-transform: uppercase; }
+.pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: pulse 1s infinite; }
+.ft-badge { font-size: 10.5px; font-weight: 800; color: var(--brand-700); background: var(--brand-050); padding: 4px 10px; border-radius: 999px; }
+
+/* Win Probabilities Bar */
+.win-probs { padding: 0 16px 12px; }
+.prob-bar { display: flex; height: 32px; border-radius: 999px; overflow: hidden; background: var(--surface-2); position: relative; }
+.prob-segment { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 11.5px; font-weight: 700; color: #fff; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); min-width: 0; white-space: nowrap; }
+.prob-segment.home { background: var(--home-color, #10b981); border-top-left-radius: 999px; border-bottom-left-radius: 999px; }
+.prob-segment.draw { background: var(--draw-color, #f59e0b); }
+.prob-segment.away { background: var(--away-color, #ef4444); border-top-right-radius: 999px; border-bottom-right-radius: 999px; }
+.prob-labels { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
+.prob-labels .home { color: var(--home-color, #10b981); }
+.prob-labels .draw { color: var(--draw-color, #f59e0b); }
+.prob-labels .away { color: var(--away-color, #ef4444); }
+
+/* Correct Scores */
+.correct-scores { padding: 8px 16px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.section-label { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.score-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.score-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--ink); background: var(--surface); border: 1px solid var(--line); transition: all 0.2s; }
+.score-pill:first-child { background: var(--card-accent, var(--brand)); color: #fff; border-color: var(--card-accent, var(--brand)); }
+.score-pill:first-child .score-prob { color: rgba(255,255,255,0.9); }
+.score-value { font-variant-numeric: tabular-nums; }
+.score-prob { font-size: 11px; font-weight: 600; color: var(--muted); }
+
+/* Key Markets */
+.key-markets { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 16px; }
+.market { background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; }
+.market-label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+.market-probs { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 700; }
+.market-probs .over { color: var(--home-color, #10b981); }
+.market-probs .under { color: var(--away-color, #ef4444); }
+.market-probs .yes { color: var(--home-color, #10b981); }
+.market-probs .no { color: var(--away-color, #ef4444); }
+.market-probs IconArrowRight { opacity: 0.7; flex-shrink: 0; }
+
+/* Verdict Badge */
+.verdict-badge { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px 16px; padding: 10px 16px; border-radius: var(--radius); font-weight: 800; color: #fff; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+.verdict-text { }
+.confidence { font-size: 11.5px; font-weight: 600; opacity: 0.9; padding: 2px 8px; background: rgba(255,255,255,0.2); border-radius: 999px; }
+
+/* Footer */
+.football-footer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); text-align: center; color: var(--muted); font-size: 12.5px; }
+.football-footer p { margin: 6px 0; }
+.football-footer a { color: var(--brand); font-weight: 600; }
+.football-footer strong { color: var(--ink); }
+
 /* ---------------- Chat ---------------- */
 .chat-page { max-width: 780px; }
 .chat-picker { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }

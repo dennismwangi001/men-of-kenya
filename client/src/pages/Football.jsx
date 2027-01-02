@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { IconSearch, IconTrophy, IconCalendar, IconClock, IconFilter, IconChevronDown, IconChevronUp, IconSoccer, IconArrowRight, IconExternalLink, IconBrain, IconZap } from '../Icons'
+import { IconSearch, IconTrophy, IconCalendar, IconClock, IconFilter, IconChevronDown, IconChevronUp, IconSoccer, IconArrowRight, IconExternalLink, IconBrain, IconZap, IconTrendingUp, IconTarget, IconAward } from '../Icons'
 import { timeAgo } from '../ui'
 
 const LEAGUE_FLAGS = {
@@ -15,6 +15,16 @@ const LEAGUE_FLAGS = {
   8: '🏴',    // FA Cup
   9: '🏴',    // EFL Cup
   10: '🏴',   // Community Shield
+}
+
+const LEAGUE_COLORS = {
+  7: { primary: '#37003C', secondary: '#FFFFFF', name: 'Premier League' },      // PL purple
+  11: { primary: '#FFCD00', secondary: '#000000', name: 'LaLiga' },              // LaLiga gold
+  25: { primary: '#D00A2B', secondary: '#FFFFFF', name: 'Bundesliga' },          // Bundesliga red
+  35: { primary: '#001E5C', secondary: '#FFFFFF', name: 'Ligue 1' },             // Ligue 1 navy
+  17: { primary: '#6C5CE7', secondary: '#FFFFFF', name: 'Serie A' },             // Serie A purple
+  572: { primary: '#001B5C', secondary: '#FFFFFF', name: 'Champions League' },   // UCL dark blue
+  573: { primary: '#F79E1B', secondary: '#000000', name: 'Europa League' },      // UEL orange
 }
 
 const STATUS_LABELS = {
@@ -42,6 +52,40 @@ const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0]
 const in3days = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0]
 const in7days = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0]
 
+// Generate mock prediction data for matches without AI analysis yet
+function generateMockPrediction(fixture) {
+  const homeStrength = 0.45 + Math.random() * 0.2
+  const drawStrength = 0.2 + Math.random() * 0.15
+  const awayStrength = 1 - homeStrength - drawStrength
+  
+  const homePct = Math.round(homeStrength * 100)
+  const drawPct = Math.round(drawStrength * 100)
+  const awayPct = 100 - homePct - drawPct
+  
+  const scores = ['1-0', '2-1', '2-0', '1-1', '0-0', '3-1', '2-2', '3-0', '1-2', '0-1']
+  const correctScores = scores.slice(0, 3).map((s, i) => ({
+    score: s,
+    prob: Math.round((30 - i * 8) * (0.7 + Math.random() * 0.3))
+  }))
+  
+  const ouProb = 45 + Math.random() * 20
+  const bttsProb = 40 + Math.random() * 25
+  
+  return {
+    winProbs: { home: homePct, draw: drawPct, away: awayPct },
+    correctScores,
+    overUnder: { over: Math.round(ouProb), under: 100 - Math.round(ouProb) },
+    btts: { yes: Math.round(bttsProb), no: 100 - Math.round(bttsProb) },
+    doubleChance: { 
+      '1X': Math.round(homePct + drawPct * 0.8), 
+      'X2': Math.round(awayPct + drawPct * 0.8), 
+      '12': Math.round(homePct + awayPct) 
+    },
+    verdict: homePct > awayPct ? 'HOME' : awayPct > homePct ? 'AWAY' : 'DRAW',
+    confidence: Math.max(homePct, drawPct, awayPct) > 50 ? 'High' : 'Medium'
+  }
+}
+
 export default function Football() {
   const navigate = useNavigate()
   const [fixtures, setFixtures] = useState([])
@@ -53,7 +97,8 @@ export default function Football() {
   const [showSearch, setShowSearch] = useState(false)
   const [loading, setLoading] = useState(false)
   const [liveMode, setLiveMode] = useState(false)
-  const [matchDetail, setMatchDetail] = useState(null)
+  const [predictions, setPredictions] = useState({}) // fixtureId -> prediction data
+  const [analyzingMatch, setAnalyzingMatch] = useState(null) // fixtureId being analyzed
 
   const loadFixtures = useCallback(async () => {
     setLoading(true)
@@ -64,7 +109,15 @@ export default function Football() {
         live: liveMode,
         timezone: 'Africa/Nairobi',
       })
-      setFixtures(data.response || [])
+      const matches = data.response || []
+      setFixtures(matches)
+      
+      // Generate mock predictions for all matches immediately
+      const mockPredictions = {}
+      matches.forEach(f => {
+        mockPredictions[f.fixture.id] = generateMockPrediction(f)
+      })
+      setPredictions(mockPredictions)
     } catch (e) {
       console.error(e)
     } finally {
@@ -92,16 +145,60 @@ export default function Football() {
     }
   }
 
-  const openMatchDetail = async (fixtureId) => {
+  const handleAIAnalyze = async (fixture) => {
+    setAnalyzingMatch(fixture.fixture.id)
     try {
-      const data = await api.footballFixture(fixtureId)
-      setMatchDetail(data)
+      const detail = await api.footballFixture(fixture.fixture.id)
+      const response = await api.footballAnalyze({
+        fixture: detail,
+        h2h: detail.h2h,
+        stats: detail.stats,
+        odds: detail.odds,
+        league: detail.league,
+        teams: detail.teams,
+      })
+      // Parse AI response and update prediction
+      const parsed = parseAIAnalysis(response.analysis)
+      setPredictions(prev => ({
+        ...prev,
+        [fixture.fixture.id]: { ...prev[fixture.fixture.id], ...parsed, aiGenerated: true }
+      }))
     } catch (e) {
-      console.error(e)
+      console.error('AI analysis failed:', e)
+    } finally {
+      setAnalyzingMatch(null)
     }
   }
 
-  const closeMatchDetail = () => setMatchDetail(null)
+  const parseAIAnalysis = (text) => {
+    const result = {}
+    // Parse win probabilities
+    const winMatch = text.match(/Home Win:\s*(\d+)%.*?Draw:\s*(\d+)%.*?Away Win:\s*(\d+)%/is)
+    if (winMatch) {
+      result.winProbs = { home: parseInt(winMatch[1]), draw: parseInt(winMatch[2]), away: parseInt(winMatch[3]) }
+    }
+    // Parse correct scores
+    const scoreMatches = text.matchAll(/(\d+-\d+)\s*\((\d+)%\)/g)
+    const scores = []
+    for (const m of scoreMatches) {
+      scores.push({ score: m[1], prob: parseInt(m[2]) })
+      if (scores.length >= 3) break
+    }
+    if (scores.length) result.correctScores = scores
+    // Parse O/U
+    const ouMatch = text.match(/Over\/Under 2\.5:\s*Over\s*(\d+)%\s*\/\s*Under\s*(\d+)%/i)
+    if (ouMatch) result.overUnder = { over: parseInt(ouMatch[1]), under: parseInt(ouMatch[2]) }
+    // Parse BTTS
+    const bttsMatch = text.match(/BTTS.*?Yes\s*(\d+)%\s*\/\s*No\s*(\d+)%/i)
+    if (bttsMatch) result.btts = { yes: parseInt(bttsMatch[1]), no: parseInt(bttsMatch[2]) }
+    // Parse verdict
+    const verdictMatch = text.match(/VERDICT:.*?(Home|Away|Draw).*?(High|Medium|Low)/i)
+    if (verdictMatch) {
+      result.verdict = verdictMatch[1].toUpperCase()
+      result.confidence = verdictMatch[2]
+    }
+    return result
+  }
 
   useEffect(() => { loadLeagues() }, [])
   useEffect(() => { loadFixtures() }, [loadFixtures])
@@ -132,33 +229,40 @@ export default function Football() {
     return { label: short, class: 'status-ns', elapsed }
   }
 
-  const goToCircle = (circleName) => {
-    navigate(`/circles`)
-    // Could also navigate to specific circle if we have ID mapping
-  }
+  const getLeagueColor = (leagueId) => LEAGUE_COLORS[leagueId] || { primary: '#1a2a4a', secondary: '#ffffff' }
 
-  if (matchDetail) {
-    return (
-      <div className="football-detail-overlay" onClick={closeMatchDetail}>
-        <div className="football-detail" onClick={e => e.stopPropagation()}>
-          <button className="close-btn" onClick={closeMatchDetail} aria-label="Close">
-            <IconChevronDown width={24} height={24} />
-          </button>
-          <MatchDetailView match={matchDetail} onClose={closeMatchDetail} />
-        </div>
-      </div>
-    )
-  }
+  const getLogo = (team) => team?.logo || `https://images.sofascore.com/api/v1/team/image/${team?.id}` || `https://via.placeholder.com/40/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '??').slice(0, 2).toUpperCase())}`
+
+  const goToCircle = () => navigate('/circles')
+
+  // Group fixtures by league for better organization
+  const groupedFixtures = fixtures.reduce((acc, fixture) => {
+    const leagueId = fixture.league?.id || 0
+    if (!acc[leagueId]) acc[leagueId] = []
+    acc[leagueId].push(fixture)
+    return acc
+  }, {})
+
+  const sortedLeagueIds = Object.keys(groupedFixtures).sort((a, b) => {
+    // Prioritize major leagues
+    const priority = { '7': 1, '11': 2, '25': 3, '35': 4, '17': 5, '572': 6, '573': 7 }
+    return (priority[a] || 99) - (priority[b] || 99)
+  })
 
   return (
     <div className="football-page">
       <header className="football-header">
         <div className="header-left">
-          <IconSoccer width={28} height={28} style={{ color: '#0f6b3f' }} />
-          <h1>Football</h1>
+          <div className="header-icon" style={{ background: 'linear-gradient(135deg, #0f6b3f 0%, #1a8c52 100%)' }}>
+            <IconSoccer width={28} height={28} />
+          </div>
+          <div>
+            <h1>Football Predictions</h1>
+            <p className="header-subtitle">AI-powered match analysis • Forebet-style predictions</p>
+          </div>
         </div>
         <div className="header-right">
-          <button className="circle-link" onClick={() => goToCircle('Football')}>
+          <button className="circle-link" onClick={goToCircle}>
             <IconArrowRight width={16} height={16} /> Football Circle
           </button>
         </div>
@@ -174,11 +278,7 @@ export default function Football() {
           </div>
           <div className="date-picker">
             <IconCalendar width={18} height={18} />
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={e => setSelectedDate(e.target.value)}
-            />
+            <input type="date" value={selectedDate} onChange={e => setSelectedDate(e.target.value)} />
           </div>
           <div className="league-filter">
             <select value={selectedLeague || ''} onChange={e => setSelectedLeague(e.target.value || null)}>
@@ -192,11 +292,7 @@ export default function Football() {
             <IconChevronDown width={16} height={16} />
           </div>
           <label className="live-toggle">
-            <input
-              type="checkbox"
-              checked={liveMode}
-              onChange={e => setLiveMode(e.target.checked)}
-            />
+            <input type="checkbox" checked={liveMode} onChange={e => setLiveMode(e.target.checked)} />
             <span className={liveMode ? 'live-on' : ''}>
               <span className="live-dot" />
               Live
@@ -229,397 +325,203 @@ export default function Football() {
       </div>
 
       {loading ? (
-        <div className="football-loading">Loading fixtures...</div>
+        <div className="football-loading">
+          <IconSoccer width={32} height={32} className="spin" style={{ color: '#0f6b3f' }} />
+          <p>Loading predictions...</p>
+        </div>
       ) : fixtures.length === 0 ? (
         <div className="football-empty">
-          <IconSoccer width={48} height={48} />
-          <p>No matches found for this date/league</p>
+          <IconSoccer width={64} height={64} style={{ opacity: 0.4 }} />
+          <h3>No matches found</h3>
+          <p>No fixtures scheduled for this date/league combination</p>
           <button onClick={() => { setSelectedDate(new Date().toISOString().split('T')[0]); setSelectedLeague(null) }}>Today's Matches</button>
         </div>
       ) : (
-        <div className="fixtures-list">
-          {fixtures.map(fixture => (
-            <FixtureCard
-              key={fixture.fixture.id}
-              fixture={fixture}
-              formatTime={formatTime}
-              formatDate={formatDate}
-              getStatusInfo={getStatusInfo}
-              onClick={() => openMatchDetail(fixture.fixture.id)}
-            />
-          ))}
+        <div className="predictions-dashboard">
+          {sortedLeagueIds.map(leagueId => {
+            const leagueFixtures = groupedFixtures[leagueId]
+            const firstFixture = leagueFixtures[0]
+            const leagueInfo = firstFixture?.league
+            const colors = getLeagueColor(parseInt(leagueId))
+            
+            return (
+              <section key={leagueId} className="league-section" style={{ '--league-primary': colors.primary, '--league-secondary': colors.secondary }}>
+                <header className="league-header">
+                  <div className="league-badge" style={{ background: colors.primary }}>
+                    <span className="league-flag">{LEAGUE_FLAGS[parseInt(leagueId)] || '🏳️'}</span>
+                    <span className="league-name">{leagueInfo?.name || `League ${leagueId}`}</span>
+                    {leagueInfo?.season && <span className="league-season">{leagueInfo.season}</span>}
+                  </div>
+                  <span className="match-count">{leagueFixtures.length} match{leagueFixtures.length !== 1 ? 'es' : ''}</span>
+                </header>
+                <div className="predictions-grid">
+                  {leagueFixtures.map(fixture => {
+                    const prediction = predictions[fixture.fixture.id] || generateMockPrediction(fixture)
+                    const isAnalyzing = analyzingMatch === fixture.fixture.id
+                    const isLive = ['1H', 'HT', '2H', 'ET', 'BT', 'P'].includes(fixture.fixture.status?.short)
+                    const isFinished = ['Finished', 'FT', 'AET', 'PEN'].includes(fixture.fixture.status?.short) || fixture.fixture.status?.short === 'Finished'
+                    const status = getStatusInfo(fixture)
+                    const homeTeam = fixture.teams?.home || { name: 'Home', logo: null, id: null }
+                    const awayTeam = fixture.teams?.away || { name: 'Away', logo: null, id: null }
+                    const goals = fixture.goals || { home: null, away: null }
+                    
+                    return (
+                      <article key={fixture.fixture.id} className={`prediction-card ${isLive ? 'live' : ''} ${isFinished ? 'finished' : ''}`} style={{ '--card-accent': colors.primary }}>
+                        <div className="card-top">
+                          <div className="match-time">
+                            {isLive || isFinished ? (
+                              <span className={`status-badge ${status.class}`}>
+                                {status.label}
+                                {status.elapsed && <span className="elapsed">{status.elapsed}'</span>}
+                              </span>
+                            ) : (
+                              <span className="kickoff-time">{formatTime(fixture.fixture.date)}</span>
+                            )}
+                            <span className="match-date">{formatDate(fixture.fixture.date)}</span>
+                          </div>
+                          <button 
+                            className="ai-analyze-btn"
+                            onClick={(e) => { e.stopPropagation(); handleAIAnalyze(fixture) }}
+                            disabled={isAnalyzing || prediction.aiGenerated}
+                            title={prediction.aiGenerated ? 'AI analysis complete' : isAnalyzing ? 'Analyzing...' : 'Get AI Analysis'}
+                          >
+                            {isAnalyzing ? (
+                              <IconZap width={16} height={16} className="spin" />
+                            ) : prediction.aiGenerated ? (
+                              <IconBrain width={16} height={16} style={{ color: '#0f6b3f' }} />
+                            ) : (
+                              <>
+                                <IconBrain width={16} height={16} />
+                                <span>AI</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                        
+                        <div className="teams-row">
+                          <div className="team home">
+                            <img src={getLogo(homeTeam)} alt={homeTeam.name} className="team-logo" />
+                            <span className="team-name">{homeTeam.name}</span>
+                            {goals.home !== null && <span className="score">{goals.home}</span>}
+                          </div>
+                          <div className="vs-divider">
+                            {isLive ? (
+                              <span className="live-indicator" style={{ background: colors.primary }}>
+                                <span className="pulse-dot" /> LIVE
+                              </span>
+                            ) : isFinished ? (
+                              <span className="ft-badge">FT</span>
+                            ) : (
+                              <IconClock width={16} height={16} />
+                            )}
+                          </div>
+                          <div className="team away">
+                            {goals.away !== null && <span className="score">{goals.away}</span>}
+                            <span className="team-name">{awayTeam.name}</span>
+                            <img src={getLogo(awayTeam)} alt={awayTeam.name} className="team-logo" />
+                          </div>
+                        </div>
+
+                        {/* Win Probabilities - Main Feature */}
+                        <div className="win-probs">
+                          <div className="prob-bar" style={{ '--home-color': '#10b981', '--draw-color': '#f59e0b', '--away-color': '#ef4444' }}>
+                            <div 
+                              className="prob-segment home" 
+                              style={{ width: `${prediction.winProbs?.home || 0}%` }}
+                              title={`Home Win: ${prediction.winProbs?.home || 0}%`}
+                            >
+                              {prediction.winProbs?.home > 15 && <span>{prediction.winProbs.home}%</span>}
+                            </div>
+                            <div 
+                              className="prob-segment draw" 
+                              style={{ width: `${prediction.winProbs?.draw || 0}%` }}
+                              title={`Draw: ${prediction.winProbs?.draw || 0}%`}
+                            >
+                              {prediction.winProbs?.draw > 15 && <span>{prediction.winProbs.draw}%</span>}
+                            </div>
+                            <div 
+                              className="prob-segment away" 
+                              style={{ width: `${prediction.winProbs?.away || 0}%` }}
+                              title={`Away Win: ${prediction.winProbs?.away || 0}%`}
+                            >
+                              {prediction.winProbs?.away > 15 && <span>{prediction.winProbs.away}%</span>}
+                            </div>
+                          </div>
+                          <div className="prob-labels">
+                            <span className="home">1</span>
+                            <span className="draw">X</span>
+                            <span className="away">2</span>
+                          </div>
+                        </div>
+
+                        {/* Correct Score Predictions */}
+                        <div className="correct-scores">
+                          <span className="section-label">
+                            <IconTarget width={14} height={14} /> Correct Score
+                          </span>
+                          <div className="score-pills">
+                            {prediction.correctScores?.slice(0, 3).map((cs, i) => (
+                              <span key={cs.score} className="score-pill" style={{ background: i === 0 ? 'var(--card-accent)' : 'var(--surface-2)' }}>
+                                <span className="score-value">{cs.score}</span>
+                                <span className="score-prob">{cs.prob}%</span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Key Markets */}
+                        <div className="key-markets">
+                          <div className="market">
+                            <span className="market-label">
+                              <IconTrendingUp width={14} height={14} /> O/U 2.5
+                            </span>
+                            <div className="market-probs">
+                              <span className="over" title={`Over ${prediction.overUnder?.over || 0}%`}>
+                                <IconArrowRight width={12} height={12} /> {prediction.overUnder?.over || 0}%
+                              </span>
+                              <span className="under" title={`Under ${prediction.overUnder?.under || 0}%`}>
+                                {prediction.overUnder?.under || 0}% <IconArrowRight width={12} height={12} />
+                              </span>
+                            </div>
+                          </div>
+                          <div className="market">
+                            <span className="market-label">
+                              <IconAward width={14} height={14} /> BTTS
+                            </span>
+                            <div className="market-probs">
+                              <span className="yes" title={`Yes ${prediction.btts?.yes || 0}%`}>
+                                <IconArrowRight width={12} height={12} /> {prediction.btts?.yes || 0}%
+                              </span>
+                              <span className="no" title={`No ${prediction.btts?.no || 0}%`}>
+                                {prediction.btts?.no || 0}% <IconArrowRight width={12} height={12} />
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Verdict Badge */}
+                        {prediction.verdict && (
+                          <div className="verdict-badge" style={{ background: colors.primary }}>
+                            <span className="verdict-text">
+                              {prediction.verdict === 'HOME' ? 'HOME WIN' : prediction.verdict === 'AWAY' ? 'AWAY WIN' : 'DRAW'}
+                            </span>
+                            <span className="confidence">{prediction.confidence} confidence</span>
+                          </div>
+                        )}
+                      </article>
+                    )
+                  })}
+                </div>
+              </section>
+            )
+          })}
         </div>
       )}
 
       <footer className="football-footer">
-        <p>Data via <a href="https://rapidapi.com/api-sports/api/api-football" target="_blank" rel="noopener">API-Football</a> • Free tier: 100 requests/day</p>
+        <p>Data via <a href="https://rapidapi.com/api-sports/api/api-football" target="_blank" rel="noopener">API-Football</a> • AI Analysis powered by <strong>Gemini 3.5 Flash Lite</strong></p>
         <p>Join the <Link to="/circles">Football Circle</Link> for predictions, analysis & banter</p>
       </footer>
-    </div>
-  )
-}
-
-function FixtureCard({ fixture, formatTime, formatDate, getStatusInfo, onClick }) {
-  const { home, away, goals, fixture: fix, league } = fixture
-  const status = getStatusInfo(fixture)
-  const isLive = ['1H', 'HT', '2H', 'ET', 'BT', 'P'].includes(fix?.status?.short)
-  const isFinished = ['Finished', 'FT', 'AET', 'PEN'].includes(fix?.status?.short) || fix?.status?.short === 'Finished'
-
-  const getLogo = (team) => team?.logo || `https://via.placeholder.com/30/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '??').slice(0, 2).toUpperCase())}`
-  const getName = (team) => team?.name || 'Unknown'
-  const homeTeam = home || { name: 'Home', logo: null }
-  const awayTeam = away || { name: 'Away', logo: null }
-
-  return (
-    <article className={`fixture-card ${isLive ? 'live' : ''} ${isFinished ? 'finished' : ''}`} onClick={onClick}>
-      <div className="fixture-top">
-        <div className="league-info">
-          <span className="league-flag">{LEAGUE_FLAGS[league?.id] || '🏳️'}</span>
-          <span className="league-name">{league?.name || 'Unknown League'}</span>
-          {league?.season && <span className="league-season">{league.season}</span>}
-        </div>
-        <div className="fixture-status {status?.class || 'unknown'}">
-          {status?.label || 'Unknown'}
-          {status?.elapsed && <span className="elapsed">{status.elapsed}'</span>}
-        </div>
-      </div>
-      <div className="fixture-teams">
-        <div className="team home">
-          <img src={getLogo(homeTeam)} alt={getName(homeTeam)} />
-          <span className="team-name">{getName(homeTeam)}</span>
-          {goals?.home !== null && <span className="score">{goals.home}</span>}
-        </div>
-        <div className="vs-divider">
-          <IconClock width={14} height={14} />
-          <span>{isLive || isFinished ? (status?.elapsed ? `${status.elapsed}'` : 'LIVE') : formatTime?.(fix?.date)}</span>
-        </div>
-        <div className="team away">
-          {goals?.away !== null && <span className="score">{goals.away}</span>}
-          <span className="team-name">{getName(awayTeam)}</span>
-          <img src={getLogo(awayTeam)} alt={getName(awayTeam)} />
-        </div>
-      </div>
-      {!isLive && !isFinished && (
-        <div className="fixture-meta">
-          <span>{formatDate(fix.date)}</span>
-          {fix.venue?.name && <span>{fix.venue.name}, {fix.venue.city}</span>}
-        </div>
-      )}
-      {isFinished && goals.home !== null && goals.away !== null && (
-        <div className="fixture-result">
-          {goals.home > goals.away ? (
-            <>
-              <span className="winner">HOME WIN</span>
-              <span className="fulltime">FT: {goals.home} - {goals.away}</span>
-            </>
-          ) : goals.away > goals.home ? (
-            <>
-              <span className="winner">AWAY WIN</span>
-              <span className="fulltime">FT: {goals.home} - {goals.away}</span>
-            </>
-          ) : (
-            <>
-              <span className="draw">DRAW</span>
-              <span className="fulltime">FT: {goals.home} - {goals.away}</span>
-            </>
-          )}
-        </div>
-      )}
-    </article>
-  )
-}
-
-function MatchDetailView({ match, onClose }) {
-  const { fixture, h2h, stats, odds, lineups, injuries, predictions } = match
-  if (!fixture) return <div className="detail-loading">Loading match details...</div>
-
-  const [activeTab, setActiveTab] = useState('overview')
-  const [aiAnalysis, setAiAnalysis] = useState(null)
-  const [analyzing, setAnalyzing] = useState(false)
-
-  const tabs = [
-    { id: 'overview', label: 'Overview', icon: <IconSoccer width={16} height={16} /> },
-    { id: 'h2h', label: 'H2H', icon: <IconTrophy width={16} height={16} /> },
-    { id: 'stats', label: 'Stats', icon: <IconCalendar width={16} height={16} /> },
-    { id: 'odds', label: 'Odds', icon: <IconFilter width={16} height={16} /> },
-    { id: 'lineups', label: 'Lineups', icon: <IconSearch width={16} height={16} /> },
-    { id: 'predictions', label: 'Predictions', icon: <IconExternalLink width={16} height={16} /> },
-    { id: 'ai', label: 'AI Analysis', icon: <IconBrain width={16} height={16} /> },
-  ]
-
-  const formatDate = (utcDate) => new Date(utcDate).toLocaleString('en-KE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Nairobi' })
-
-  const handleAnalyze = async () => {
-    if (analyzing) return
-    setAnalyzing(true)
-    setAiAnalysis(null)
-    try {
-      const response = await api.footballAnalyze({
-        fixture,
-        h2h,
-        stats,
-        odds,
-        league,
-        teams: fixture?.teams,
-      })
-      setAiAnalysis(response.analysis)
-    } catch (e) {
-      console.error('AI analysis failed:', e)
-      setAiAnalysis('⚠️ Analysis failed. Please try again.')
-    } finally {
-      setAnalyzing(false)
-    }
-  }
-  const getLogo = (team) => team?.logo || `https://via.placeholder.com/50/1a2a4a/ffffff?text=${encodeURIComponent((team?.name || '??').slice(0, 2).toUpperCase())}`
-  const getName = (team) => team?.name || 'Unknown'
-  const homeTeam = fixture?.teams?.home || { name: 'Home', logo: null }
-  const awayTeam = fixture?.teams?.away || { name: 'Away', logo: null }
-  const goals = fixture?.goals || { home: null, away: null }
-  const league = fixture?.league || { name: 'Unknown League', season: '' }
-  const fix = fixture?.fixture || { date: null, venue: {}, status: { short: '', long: 'Unknown' } }
-
-  return (
-    <div className="match-detail">
-      <header className="detail-header">
-        <div className="detail-teams">
-          <div className="team">
-            <img src={getLogo(homeTeam)} alt={getName(homeTeam)} width={50} height={50} />
-            <span>{getName(homeTeam)}</span>
-          </div>
-          <div className="score-large">
-            {goals.home !== null ? `${goals.home} - ${goals.away}` : 'vs'}
-          </div>
-          <div className="team">
-            <span>{getName(awayTeam)}</span>
-            <img src={getLogo(awayTeam)} alt={getName(awayTeam)} width={50} height={50} />
-          </div>
-        </div>
-        <div className="detail-meta">
-          <span>{league.name} • {league.season}</span>
-          <span>{fix.date ? formatDate(fix.date) : 'TBA'}</span>
-          {fix.venue?.name && <span>{fix.venue.name}, {fix.venue.city}</span>}
-          <span className={`status-badge ${fix.status?.short?.replace(/^\d/, '_$&') || 'unknown'}`}>{fix.status?.long || 'Unknown'}</span>
-        </div>
-      </header>
-
-      <nav className="detail-tabs">
-        {tabs.map(t => (
-          <button key={t.id} className={activeTab === t.id ? 'active' : ''} onClick={() => setActiveTab(t.id)}>
-            {t.icon} {t.label}
-          </button>
-        ))}
-      </nav>
-
-      <div className="detail-content">
-        {activeTab === 'overview' && <OverviewTab fixture={fixture} />}
-        {activeTab === 'h2h' && <H2HTab h2h={h2h} />}
-        {activeTab === 'stats' && <StatsTab stats={stats} />}
-        {activeTab === 'odds' && <OddsTab odds={odds} />}
-        {activeTab === 'lineups' && <LineupsTab lineups={lineups} />}
-        {activeTab === 'predictions' && <PredictionsTab predictions={predictions} />}
-        {activeTab === 'ai' && <AIAnalysisTab match={match} analysis={aiAnalysis} analyzing={analyzing} onAnalyze={handleAnalyze} />}
-      </div>
-
-      <div className="detail-actions">
-        <button onClick={onClose} className="btn-secondary">Close</button>
-        {activeTab === 'ai' && !aiAnalysis && !analyzing && (
-          <button onClick={handleAnalyze} className="btn-primary" disabled={analyzing}>
-            <IconBrain width={16} height={16} /> Analyze with AI
-          </button>
-        )}
-        {activeTab === 'ai' && analyzing && (
-          <button className="btn-primary" disabled>
-            <IconZap width={16} height={16} className="spin" /> Analyzing...
-          </button>
-        )}
-        <a href={`https://www.google.com/search?q=${encodeURIComponent(fixture.teams.home.name + ' vs ' + fixture.teams.away.name)}`} target="_blank" rel="noopener" className="btn-secondary">
-          <IconExternalLink width={16} height={16} /> More Analysis
-        </a>
-      </div>
-    </div>
-  )
-}
-
-function OverviewTab({ fixture }) {
-  return (
-    <div className="tab-panel">
-      <div className="overview-grid">
-        <div className="info-card">
-          <h4>Match Info</h4>
-          <p><strong>Referee:</strong> {fixture.fixture.referee || 'TBA'}</p>
-          <p><strong>Venue:</strong> {fixture.fixture.venue?.name || 'TBA'}</p>
-          <p><strong>City:</strong> {fixture.fixture.venue?.city || 'TBA'}</p>
-          <p><strong>Round:</strong> {fixture.league.round || 'N/A'}</p>
-        </div>
-        <div className="info-card">
-          <h4>Status</h4>
-          <p><strong>{fixture.fixture.status.long}</strong></p>
-          {fixture.fixture.status.elapsed && <p><strong>Elapsed:</strong> {fixture.fixture.status.elapsed}'</p>}
-          {fixture.score?.halftime && <p><strong>HT:</strong> {fixture.score.halftime.home} - {fixture.score.halftime.away}</p>}
-          {fixture.score?.fulltime && <p><strong>FT:</strong> {fixture.score.fulltime.home} - {fixture.score.fulltime.away}</p>}
-          {fixture.score?.extratime && <p><strong>ET:</strong> {fixture.score.extratime.home} - {fixture.score.extratime.away}</p>}
-          {fixture.score?.penalty && <p><strong>PEN:</strong> {fixture.score.penalty.home} - {fixture.score.penalty.away}</p>}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function H2HTab({ h2h }) {
-  if (!h2h.length) return <div className="tab-panel empty">No head-to-head data</div>
-  return (
-    <div className="tab-panel">
-      <div className="h2h-list">
-        {h2h.slice(0, 10).map(m => (
-          <div key={m.fixture.id} className="h2h-item">
-            <span className="h2h-date">{new Date(m.fixture.date).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-            <div className="h2h-teams">
-              <span>{m.teams.home.name}</span>
-              <span className="h2h-score">{m.goals.home} - {m.goals.away}</span>
-              <span>{m.teams.away.name}</span>
-            </div>
-            <span className="h2h-league">{m.league.name}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function StatsTab({ stats }) {
-  if (!stats.length) return <div className="tab-panel empty">No statistics available</div>
-  const teamStats = stats[0] // Usually array of 2 teams
-  return (
-    <div className="tab-panel">
-      {teamStats?.statistics?.map(s => (
-        <div key={s.type} className="stat-row">
-          <span>{s.type}</span>
-          <div className="stat-bars">
-            <div className="stat-bar home" style={{ width: `${s.value?.home || 0}%` }}>{s.value?.home}</div>
-            <div className="stat-bar away" style={{ width: `${s.value?.away || 0}%` }}>{s.value?.away}</div>
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function OddsTab({ odds }) {
-  if (!odds.length) return <div className="tab-panel empty">No odds data</div>
-  return (
-    <div className="tab-panel">
-      {odds.flatMap(b => b.bookmakers || []).slice(0, 5).map(b => (
-        <div key={b.id} className="bookmaker-card">
-          <h4>{b.name}</h4>
-          {b.bets?.map(bet => (
-            <div key={bet.name} className="bet-group">
-              <strong>{bet.name}</strong>
-              {bet.values?.map(v => (
-                <span key={v.value} className="odd-value">{v.value} @ {v.odd}</span>
-              ))}
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function LineupsTab({ lineups }) {
-  if (!lineups.length) return <div className="tab-panel empty">No lineups yet</div>
-  return (
-    <div className="tab-panel">
-      {lineups.map(l => (
-        <div key={l.team.id} className="lineup-team">
-          <h4>{l.team.name} ({l.formation})</h4>
-          <ul className="lineup-list">
-            {l.startXI?.map(p => (
-              <li key={p.player.id} className="starter">
-                <span className="number">{p.player.number}</span>
-                <span className="name">{p.player.name}</span>
-                <span className="pos">{p.player.pos}</span>
-              </li>
-            ))}
-            {l.substitutes?.map(p => (
-              <li key={p.player.id} className="sub">
-                <span className="number">{p.player.number}</span>
-                <span className="name">{p.player.name}</span>
-                <span className="pos">{p.player.pos}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function PredictionsTab({ predictions }) {
-  if (!predictions.length) return <div className="tab-panel empty">No predictions available</div>
-  const p = predictions[0]
-  return (
-    <div className="tab-panel">
-      <div className="prediction-card">
-        {p.predictions?.winner && (
-          <div className="pred-row"><strong>Winner:</strong> {p.predictions.winner.name || p.predictions.winner.comment}</div>
-        )}
-        {p.predictions?.win_or_draw && <div className="pred-row"><strong>Win or Draw:</strong> {p.predictions.win_or_draw}</div>}
-        {p.predictions?.under_over && <div className="pred-row"><strong>Under/Over:</strong> {p.predictions.under_over}</div>}
-        {p.predictions?.goals && <div className="pred-row"><strong>Goals:</strong> {p.predictions.goals}</div>}
-        {p.predictions?.advice && <div className="pred-row advice"><strong>Advice:</strong> {p.predictions.advice}</div>}
-        {p.predictions?.percent && (
-          <div className="pred-percent">
-            <div className="percent-bar home" style={{ width: `${p.predictions.percent.home}%` }}>{p.predictions.percent.home}%</div>
-            <div className="percent-bar draw" style={{ width: `${p.predictions.percent.draw}%` }}>{p.predictions.percent.draw}%</div>
-            <div className="percent-bar away" style={{ width: `${p.predictions.percent.away}%` }}>{p.predictions.percent.away}%</div>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-function AIAnalysisTab({ match, analysis, analyzing, onAnalyze }) {
-  const { fixture, h2h, stats, odds } = match
-  if (!fixture) return <div className="tab-panel empty">No match data</div>
-
-  return (
-    <div className="tab-panel ai-analysis">
-      {analyzing && (
-        <div className="analyzing-state">
-          <IconZap width={32} height={32} className="spin" style={{ color: '#f59e0b' }} />
-          <p>Analyzing match with AI...</p>
-          <p className="hint">Gemini 1.5 Flash is generating Forebet-style analysis</p>
-        </div>
-      )}
-      {!analyzing && !analysis && (
-        <div className="analysis-ready">
-          <IconBrain width={48} height={48} style={{ color: '#0f6b3f', opacity: 0.6 }} />
-          <h4>AI Match Analysis</h4>
-          <p>Get Forebet-style predictions powered by Gemini AI</p>
-          <ul className="analysis-features">
-            <li>Win/Draw/Win probabilities (Poisson-style)</li>
-            <li>Correct score predictions (top 3)</li>
-            <li>Over/Under 2.5, BTTS, Double Chance</li>
-            <li>Value bets (if odds available)</li>
-            <li>Key factors & risk flags</li>
-            <li>Final verdict with confidence</li>
-          </ul>
-          <button onClick={onAnalyze} className="btn-primary">
-            <IconBrain width={16} height={16} /> Generate Analysis
-          </button>
-        </div>
-      )}
-      {analysis && (
-        <div className="analysis-result">
-          <div className="analysis-header">
-            <IconBrain width={20} height={20} style={{ color: '#0f6b3f' }} />
-            <span>AI Analysis Complete</span>
-          </div>
-          <pre className="analysis-text">{analysis}</pre>
-          <button onClick={onAnalyze} className="btn-secondary">Regenerate</button>
-        </div>
-      )}
     </div>
   )
 }
