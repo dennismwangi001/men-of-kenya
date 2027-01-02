@@ -6,7 +6,7 @@ import { Avatar } from '../ui'
 import {
   IconHome, IconUsers, IconCircles, IconCalendar, IconShield, IconUser,
   IconSearch, IconLogout, IconMenu, IconClose, IconBriefcase, IconBell, IconChat,
-  IconFire
+  IconFire, IconSoccer
 } from '../Icons'
 
 const NAV = [
@@ -14,6 +14,7 @@ const NAV = [
   { to: '/brothers', label: 'Brothers', Icon: IconUsers },
   { to: '/circles', label: 'Circles', Icon: IconCircles },
   { to: '/chat', label: 'Chat', Icon: IconChat },
+  { to: '/football', label: 'Football', short: 'Footy', Icon: IconSoccer },
   { to: '/opportunities', label: 'Opportunities', short: 'Opps', Icon: IconBriefcase },
   { to: '/events', label: 'Meetups', Icon: IconCalendar },
   { to: '/support', label: 'Support', Icon: IconShield },

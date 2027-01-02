@@ -20,6 +20,7 @@ const { router: opportunityRoutes } = require('./routes/opportunities');
 const { router: notificationRoutes } = require('./routes/notifications');
 const { router: chatRoutes } = require('./routes/chat');
 const { router: streakRoutes } = require('./routes/streaks');
+const { router: footballRoutes } = require('./routes/football');
 const { isConfigured: emailConfigured } = require('./email');
 
 const app = express();
@@ -51,6 +52,7 @@ app.use('/api/opportunities', opportunityRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/streaks', streakRoutes);
+app.use('/api/football', footballRoutes);
 
 // Serve the built client if it exists (single-command production run).
 const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');

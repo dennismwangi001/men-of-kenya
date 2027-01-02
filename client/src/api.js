@@ -114,5 +114,13 @@ export const api = {
 
   notifications: () => request('/notifications'),
   unreadCount: () => request('/notifications/unread'),
-  markNotificationsRead: () => request('/notifications/read', { method: 'POST' })
+  markNotificationsRead: () => request('/notifications/read', { method: 'POST' }),
+
+  // Football
+  footballFixtures: (params) => request(`/football/fixtures${qs(params)}`),
+  footballFixture: (id) => request(`/football/fixtures/${id}`),
+  footballSearch: (q) => request(`/football/search${qs({ q })}`),
+  footballLeagues: () => request('/football/leagues'),
+  footballStandings: (league, season) => request(`/football/standings${qs({ league, season })}`),
+  footballTopScorers: (league, season) => request(`/football/topscorers${qs({ league, season })}`),
 }
