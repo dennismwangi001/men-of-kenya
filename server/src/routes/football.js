@@ -196,9 +196,9 @@ router.get('/search', async (req, res) => {
   try {
     const { q } = req.query;
     if (!q || q.length < 2) return res.json({ response: [] });
-    // Teams search endpoint - need correct path from user
-    const data = await smartRequest('/teams/search', { q }); // TODO: confirm exact endpoint
-    // Normalize based on expected response: { response: { suggestions: [{ id, name }] } }
+    // Teams search endpoint: /football-teams-search?search=
+    const data = await smartRequest('/football-teams-search', { search: q });
+    // Normalize based on response: { response: { suggestions: [{ id, name }] } }
     const suggestions = data.response?.suggestions || [];
     const normalized = {
       response: suggestions.map(t => ({
